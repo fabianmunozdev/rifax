@@ -24,13 +24,17 @@ class InboundNormalizer
         $bodyText = match ($type) {
             'text' => Arr::get($message, 'text.body'),
             'image' => Arr::get($message, 'image.caption'),
+            'document' => Arr::get($message, 'document.caption'),
             'interactive' => $this->normalizeInteractiveBody($message),
             'button' => $this->normalizeButtonBody($message),
             default => null,
         };
 
+        // Cualquier tipo nuevo de Meta se guarda como 'other' en vez de fallar.
+        $knownTypes = ['text', 'image', 'interactive', 'document', 'button', 'audio', 'video', 'sticker', 'location', 'contacts', 'reaction', 'system', 'unsupported'];
+
         return [
-            'type' => $type,
+            'type' => in_array($type, $knownTypes, true) ? $type : 'other',
             'body_text' => $bodyText,
             'provider_message_id' => Arr::get($message, 'id'),
         ];

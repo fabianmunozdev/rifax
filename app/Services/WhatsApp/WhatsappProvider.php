@@ -26,7 +26,7 @@ interface WhatsappProvider
      *
      * @throws WhatsappProviderException cuando el proveedor rechaza el envío
      */
-    public function send(string $recipientDigits, WhatsappMessage $message): array;
+    public function send(string $recipientDigits /* teléfono en dígitos o BSUID */, WhatsappMessage $message): array;
 
     /**
      * Descarga un archivo recibido. $mediaReference es el media id de Meta

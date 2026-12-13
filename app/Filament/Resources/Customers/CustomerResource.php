@@ -61,6 +61,15 @@ class CustomerResource extends BaseResource
                         TextEntry::make('wa_id')
                             ->label(__('admin.resources.customers.fields.whatsapp_id'))
                             ->placeholder('-'),
+                        TextEntry::make('wa_username')
+                            ->label('Usuario de WhatsApp')
+                            ->formatStateUsing(fn (?string $state): ?string => $state ? '@'.ltrim($state, '@') : null)
+                            ->placeholder('-'),
+                        TextEntry::make('wa_user_id')
+                            ->label('ID de WhatsApp (BSUID)')
+                            ->helperText('Identificador que Meta usa cuando el cliente oculta su número con un nombre de usuario.')
+                            ->copyable()
+                            ->placeholder('-'),
                         TextEntry::make('last_interaction_at')
                             ->label(__('admin.resources.customers.fields.last_interaction'))
                             ->dateTime()

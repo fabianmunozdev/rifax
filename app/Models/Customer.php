@@ -19,6 +19,8 @@ class Customer extends Model
         'name',
         'document_number',
         'wa_id',
+        'wa_user_id',
+        'wa_username',
         'last_interaction_at',
         'accepted_privacy_at',
     ];
@@ -43,6 +45,29 @@ class Customer extends Model
     {
         $digits = (string) preg_replace('/\D+/', '', (string) $value);
         $this->attributes['wa_id'] = $digits === '' ? null : $digits;
+    }
+
+    /**
+     * BSUID de WhatsApp: código de país, punto y hasta 128 caracteres
+     * (ej. "CO.13491208655302741918" o "CO.ENT.118…"). Se guarda tal cual.
+     */
+    public static function isWhatsappUserId(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^[A-Z]{2}\.(ENT\.)?[A-Za-z0-9]{1,128}$/', $value) === 1;
+    }
+
+    /**
+     * A quién se le envía: el teléfono si lo tenemos; si no, el BSUID.
+     */
+    public function whatsappRecipient(): ?string
+    {
+        $digits = (string) preg_replace('/\D+/', '', (string) ($this->wa_id ?: $this->phone));
+
+        if (strlen($digits) >= 7) {
+            return $digits;
+        }
+
+        return self::isWhatsappUserId($this->wa_user_id) ? $this->wa_user_id : null;
     }
 
     public static function normalizePhone(mixed $value): ?string

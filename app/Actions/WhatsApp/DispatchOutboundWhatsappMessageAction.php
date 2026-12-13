@@ -25,9 +25,10 @@ class DispatchOutboundWhatsappMessageAction
             return $message->fresh() ?? $message;
         }
 
-        $recipient = (string) preg_replace('/\D+/', '', (string) ($customer->wa_id ?: $customer->phone));
+        // Teléfono si lo tenemos; si no, el BSUID (clientes con nombre de usuario).
+        $recipient = (string) $customer->whatsappRecipient();
 
-        if (strlen($recipient) < 7 || ! $this->provider->isConfigured()) {
+        if ($recipient === '' || ! $this->provider->isConfigured()) {
             $message->forceFill([
                 'status' => 'failed',
                 'payload_json' => array_merge($message->payload_json ?? [], [
