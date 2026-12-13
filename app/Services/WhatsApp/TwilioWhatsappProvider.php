@@ -40,6 +40,12 @@ class TwilioWhatsappProvider implements WhatsappProvider
 
     public function send(string $recipientDigits, WhatsappMessage $message): array
     {
+        if (\App\Models\Customer::isWhatsappUserId($recipientDigits)) {
+            throw new WhatsappProviderException('Twilio no puede enviar a un cliente identificado solo por nombre de usuario (BSUID).', [], [
+                'message' => 'bsuid_not_supported_by_provider',
+            ]);
+        }
+
         $params = $this->buildParams($recipientDigits, $message);
         $endpoint = rtrim((string) config('services.twilio.api_base_url'), '/')
             .'/2010-04-01/Accounts/'.$this->accountSid().'/Messages.json';

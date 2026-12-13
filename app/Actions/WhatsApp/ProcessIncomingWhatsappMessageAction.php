@@ -18,6 +18,7 @@ use App\Models\Purchase;
 use App\Models\WhatsappMessage;
 use App\Support\WhatsAppReply;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -49,7 +50,31 @@ class ProcessIncomingWhatsappMessageAction
      */
     public function execute(array $message, array $contacts = []): array
     {
+        $type = (string) Arr::get($message, 'type', '');
+
+        if ($type === 'system' && in_array(Arr::get($message, 'system.type'), ['user_changed_number', 'user_changed_user_id'], true)) {
+            return $this->handleIdentityChange($message);
+        }
+
         $customer = $this->resolveCustomer($message, $contacts);
+
+        // Reacciones y avisos del sistema se guardan, pero el bot no responde.
+        if (in_array($type, ['reaction', 'system'], true)) {
+            $normalized = $this->inboundNormalizer->normalizeMessage($message);
+            $stored = WhatsappMessage::query()->firstOrCreate(
+                ['provider_message_id' => $normalized['provider_message_id']],
+                [
+                    'customer_id' => $customer->id,
+                    'direction' => 'inbound',
+                    'message_type' => $type,
+                    'body_text' => $type === 'reaction' ? Arr::get($message, 'reaction.emoji') : Arr::get($message, 'system.body'),
+                    'payload_json' => $message,
+                    'provider_created_at' => now(),
+                ],
+            );
+
+            return ['customer_id' => $customer->id, 'stored_message_id' => $stored->id, 'reply' => null];
+        }
 
         $conversationState = ConversationState::query()->firstOrCreate([
             'customer_id' => $customer->id,
@@ -139,83 +164,148 @@ class ProcessIncomingWhatsappMessageAction
     }
 
     /**
+     * Identifica al cliente. Desde los nombres de usuario de WhatsApp, Meta
+     * puede no enviar el teléfono (wa_id / from) y siempre envía el BSUID
+     * (from_user_id / contacts[].user_id). Se busca primero por BSUID, luego
+     * por teléfono, y nunca se usa el BSUID como si fuera un teléfono.
+     *
      * @param  array<mixed>  $message
      * @param  array<mixed>  $contacts
      */
     protected function resolveCustomer(array $message, array $contacts): Customer
     {
-        $waIdRaw = (string) (Arr::get($contacts, '0.wa_id') ?: Arr::get($message, 'from'));
-        $fromRaw = (string) Arr::get($message, 'from');
-        $fromUserIdRaw = (string) Arr::get($message, 'from_user_id');
-        $waDigits = (string) preg_replace('/\D+/', '', $waIdRaw);
-        if ($waDigits === '') {
-            $waDigits = (string) preg_replace('/\D+/', '', $fromRaw);
-        }
+        $identity = $this->extractIdentity($message, $contacts);
+        $phoneDigits = $identity['phone_digits'];
+        $userId = $identity['user_id'];
 
-        $phoneFromWa = null;
-        if ($waDigits !== '' && strlen($waDigits) <= 15) {
-            $phoneFromWa = Customer::normalizePhone($waDigits);
-        }
-
-        if ($waDigits === '' || strlen($waDigits) < 7) {
-            $userIdWaDigits = null;
-            if (str_contains($fromUserIdRaw, '.')) {
-                $userIdAfterDot = (string) substr($fromUserIdRaw, (int) strpos($fromUserIdRaw, '.') + 1);
-                $d = (string) preg_replace('/\D+/', '', $userIdAfterDot);
-                if (strlen($d) >= 7) {
-                    $userIdWaDigits = $d;
-                }
-            }
-            if ($userIdWaDigits === null) {
-                $d = (string) preg_replace('/\D+/', '', $fromUserIdRaw);
-                if (strlen($d) >= 7) {
-                    $userIdWaDigits = $d;
-                }
-            }
-            if ($userIdWaDigits !== null) {
-                $waDigits = $userIdWaDigits;
-            }
-        }
-
-        if ($waDigits === '' || strlen($waDigits) < 7) {
+        if ($phoneDigits === null && $userId === null) {
             throw new InvalidArgumentException(
-                'No se pudo obtener un número de teléfono válido desde el mensaje. waIdRaw='
-                .$waIdRaw.' fromRaw='.$fromRaw.' fromUserIdRaw='.$fromUserIdRaw,
+                'El mensaje no trae teléfono ni BSUID válidos. from='.Arr::get($message, 'from', '')
+                .' from_user_id='.Arr::get($message, 'from_user_id', ''),
             );
         }
 
-        $waDigitsLen = strlen($waDigits);
-        if ($phoneFromWa === null && $waDigitsLen <= 15) {
-            $phoneFromWa = Customer::normalizePhone($waDigits);
+        $phone = $phoneDigits !== null ? Customer::normalizePhone($phoneDigits) : null;
+        $byUserId = $userId !== null ? Customer::query()->where('wa_user_id', $userId)->first() : null;
+        $byPhone = $phone !== null ? Customer::query()->where('phone', $phone)->first() : null;
+
+        if ($byUserId !== null && $byPhone !== null && ! $byUserId->is($byPhone)) {
+            // Dos fichas para la misma persona: se usa la del BSUID (estable) y
+            // se deja constancia para que un administrador las revise.
+            Log::warning('[WhatsappInbound] BSUID y teléfono apuntan a clientes distintos', [
+                'customer_by_user_id' => $byUserId->id,
+                'customer_by_phone' => $byPhone->id,
+            ]);
         }
 
-        $name = trim((string) Arr::get($contacts, '0.profile.name', ''));
+        $customer = $byUserId ?? $byPhone ?? new Customer;
 
-        if ($phoneFromWa !== null) {
-            $customer = Customer::query()->firstOrNew([
-                'phone' => $phoneFromWa,
-            ]);
-        } else {
-            $customer = Customer::query()->firstOrNew([
-                'wa_id' => $waDigits,
-            ]);
-            if ($customer->exists && $customer->phone === null && $phoneFromWa !== null) {
-                $customer->phone = $phoneFromWa;
+        if ($userId !== null && $customer->wa_user_id !== $userId) {
+            $customer->wa_user_id = $userId;
+        }
+
+        if ($phone !== null) {
+            $phoneTakenByOther = $byPhone !== null && ! $byPhone->is($customer);
+            if (! $phoneTakenByOther) {
+                $customer->phone = $phone;
+                $customer->wa_id = $phoneDigits;
             }
         }
 
-        if ($name !== '') {
-            $customer->name = $name;
+        if ($identity['username'] !== null) {
+            $customer->wa_username = $identity['username'];
         }
 
-        $customer->wa_id = $waDigits;
-        if ($phoneFromWa !== null && $customer->phone === null) {
-            $customer->phone = $phoneFromWa;
+        if ($identity['name'] !== null) {
+            $customer->name = $identity['name'];
         }
+
         $customer->last_interaction_at = now();
         $customer->save();
 
         return $customer;
+    }
+
+    /**
+     * @param  array<mixed>  $message
+     * @param  array<mixed>  $contacts
+     * @return array{phone_digits: string|null, user_id: string|null, username: string|null, name: string|null}
+     */
+    protected function extractIdentity(array $message, array $contacts): array
+    {
+        $from = (string) Arr::get($message, 'from', '');
+        $fromUserId = (string) Arr::get($message, 'from_user_id', '');
+
+        // El contacto que corresponde a este mensaje (en lotes puede haber varios).
+        $contact = collect($contacts)->first(function ($contact) use ($from, $fromUserId): bool {
+            return is_array($contact) && (
+                ($fromUserId !== '' && ($contact['user_id'] ?? null) === $fromUserId)
+                || ($from !== '' && preg_replace('/\D+/', '', (string) ($contact['wa_id'] ?? '')) === preg_replace('/\D+/', '', $from))
+            );
+        }) ?? (count($contacts) === 1 ? Arr::first($contacts) : null);
+        $contact = is_array($contact) ? $contact : [];
+
+        $phoneRaw = $from !== '' ? $from : (string) ($contact['wa_id'] ?? '');
+        $phoneDigits = (string) preg_replace('/\D+/', '', $phoneRaw);
+        $userId = $fromUserId !== '' ? $fromUserId : (string) ($contact['user_id'] ?? '');
+        $username = trim((string) Arr::get($contact, 'profile.username', ''));
+        $name = trim((string) Arr::get($contact, 'profile.name', ''));
+
+        return [
+            // Un teléfono E.164 tiene entre 7 y 15 dígitos; un BSUID nunca se toma como teléfono.
+            'phone_digits' => ! Customer::isWhatsappUserId($phoneRaw) && strlen($phoneDigits) >= 7 && strlen($phoneDigits) <= 15 ? $phoneDigits : null,
+            'user_id' => Customer::isWhatsappUserId($userId) ? $userId : null,
+            'username' => $username !== '' ? mb_substr($username, 0, 120) : null,
+            'name' => $name !== '' ? $name : null,
+        ];
+    }
+
+    /**
+     * Aviso de Meta cuando la persona cambia de número o de BSUID: se
+     * actualiza la ficha existente para no perder su historial ni sus compras.
+     *
+     * @param  array<mixed>  $message
+     * @return array<string, mixed>
+     */
+    protected function handleIdentityChange(array $message): array
+    {
+        $previousUserId = (string) Arr::get($message, 'system.previous_user_id', '');
+        $newUserId = (string) Arr::get($message, 'system.user_id', '');
+        $newPhoneDigits = (string) preg_replace('/\D+/', '', (string) Arr::get($message, 'system.wa_id', ''));
+        $oldPhoneDigits = (string) preg_replace('/\D+/', '', (string) Arr::get($message, 'from', ''));
+
+        $customer = ($previousUserId !== '' ? Customer::query()->where('wa_user_id', $previousUserId)->first() : null)
+            ?? ($oldPhoneDigits !== '' ? Customer::query()->where('phone', Customer::normalizePhone($oldPhoneDigits))->first() : null);
+
+        if ($customer === null) {
+            return ['skipped' => true, 'reason' => 'identity_change_customer_not_found'];
+        }
+
+        if (Customer::isWhatsappUserId($newUserId) && ! Customer::query()->where('wa_user_id', $newUserId)->whereKeyNot($customer->id)->exists()) {
+            $customer->wa_user_id = $newUserId;
+        }
+
+        if (strlen($newPhoneDigits) >= 7 && strlen($newPhoneDigits) <= 15
+            && ! Customer::query()->where('phone', Customer::normalizePhone($newPhoneDigits))->whereKeyNot($customer->id)->exists()) {
+            $customer->phone = $newPhoneDigits;
+            $customer->wa_id = $newPhoneDigits;
+        }
+
+        $customer->save();
+
+        WhatsappMessage::query()->firstOrCreate(
+            ['provider_message_id' => Arr::get($message, 'id')],
+            [
+                'customer_id' => $customer->id,
+                'direction' => 'inbound',
+                'message_type' => 'system',
+                'body_text' => Arr::get($message, 'system.body'),
+                'payload_json' => $message,
+                'provider_created_at' => now(),
+            ],
+        );
+
+        return ['customer_id' => $customer->id, 'identity_updated' => true, 'reply' => null];
     }
 
     /**

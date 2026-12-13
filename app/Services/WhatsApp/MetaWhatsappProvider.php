@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Models\Customer;
 use App\Models\WhatsappMessage;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Arr;
@@ -103,11 +104,11 @@ class MetaWhatsappProvider implements WhatsappProvider
      */
     protected function buildPayload(string $waId, WhatsappMessage $message): array
     {
+        // Un BSUID ("CO.1349…") va en 'recipient'; un teléfono, en 'to'.
         $base = [
             'messaging_product' => 'whatsapp',
             'recipient_type' => 'individual',
-            'to' => $waId,
-        ];
+        ] + (Customer::isWhatsappUserId($waId) ? ['recipient' => $waId] : ['to' => $waId]);
 
         return match ($message->message_type) {
             'template' => $base + [

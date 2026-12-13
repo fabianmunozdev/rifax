@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Throwable;
 use Symfony\Component\HttpFoundation\Response;
 
 class WhatsappWebhookController extends Controller
@@ -51,29 +52,48 @@ class WhatsappWebhookController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
+        // Si un mensaje falla por un error inesperado, los demás del lote se
+        // procesan igual y se responde 500 para que Meta reintente. Los ya
+        // guardados no se duplican: se reconocen por su id de WhatsApp.
+        $failed = false;
+
         $responses = collect($request->input('entry', []))
-            ->flatMap(function (array $entry) use ($processor, $statusProcessor) {
+            ->flatMap(function (array $entry) use ($processor, $statusProcessor, &$failed) {
                 return collect($entry['changes'] ?? [])
-                    ->flatMap(function (array $change) use ($processor, $statusProcessor) {
+                    ->flatMap(function (array $change) use ($processor, $statusProcessor, &$failed) {
                         $value = $change['value'] ?? [];
                         $contacts = $value['contacts'] ?? [];
                         $messageResponses = collect($value['messages'] ?? [])
-                            ->map(function (array $message) use ($processor, $contacts): array {
+                            ->map(function (array $message) use ($processor, $contacts, &$failed): array {
                                 try {
                                     return $processor->execute($message, $contacts);
                                 } catch (InvalidArgumentException $e) {
-                                    Log::warning('[WhatsappWebhook] Skipping inbound with invalid phone: '
-                                        .$e->getMessage().' message='.json_encode($message, JSON_UNESCAPED_UNICODE));
+                                    Log::warning('[WhatsappWebhook] Skipping inbound without sender identity: '
+                                        .$e->getMessage().' message_id='.($message['id'] ?? ''));
 
                                     return [
                                         'skipped' => true,
                                         'reason' => $e->getMessage(),
                                     ];
+                                } catch (Throwable $e) {
+                                    report($e);
+                                    $failed = true;
+
+                                    return ['failed' => true, 'message_id' => $message['id'] ?? null];
                                 }
                             });
 
                         $statusResponses = collect($value['statuses'] ?? [])
-                            ->map(fn (array $status): array => $statusProcessor->execute($status));
+                            ->map(function (array $status) use ($statusProcessor, &$failed): array {
+                                try {
+                                    return $statusProcessor->execute($status);
+                                } catch (Throwable $e) {
+                                    report($e);
+                                    $failed = true;
+
+                                    return ['failed' => true, 'status_id' => $status['id'] ?? null];
+                                }
+                            });
 
                         return $messageResponses
                             ->concat($statusResponses)
@@ -85,6 +105,6 @@ class WhatsappWebhookController extends Controller
         return response()->json([
             'processed' => $responses->isNotEmpty(),
             'responses' => $responses,
-        ]);
+        ], $failed ? Response::HTTP_INTERNAL_SERVER_ERROR : Response::HTTP_OK);
     }
 }

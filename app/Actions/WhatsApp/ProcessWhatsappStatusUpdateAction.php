@@ -44,6 +44,7 @@ class ProcessWhatsappStatusUpdateAction
                 'status' => $providerStatus,
                 'timestamp' => $providerStatusAt?->toIso8601String(),
                 'recipient_id' => Arr::get($status, 'recipient_id'),
+                'recipient_user_id' => Arr::get($status, 'recipient_user_id'),
                 'conversation' => Arr::get($status, 'conversation'),
                 'pricing' => Arr::get($status, 'pricing'),
                 'errors' => Arr::get($status, 'errors'),
