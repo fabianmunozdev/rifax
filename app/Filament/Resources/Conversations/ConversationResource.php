@@ -8,6 +8,7 @@ use App\Actions\Conversations\HumanHandoffAction;
 use App\Actions\Conversations\SoftResetConversationAction;
 use App\Enums\PanelPermission;
 use App\Filament\Resources\BaseResource;
+use App\Filament\Resources\Conversations\Pages\ConversationInbox;
 use App\Filament\Resources\Conversations\Pages\ListConversations;
 use App\Filament\Resources\Conversations\Pages\ViewConversation;
 use App\Filament\Resources\Customers\CustomerResource;
@@ -348,7 +349,8 @@ class ConversationResource extends BaseResource
     public static function getPages(): array
     {
         return [
-            'index' => ListConversations::route('/'),
+            'index' => ConversationInbox::route('/'),
+            'list' => ListConversations::route('/lista'),
             'view' => ViewConversation::route('/{record}'),
         ];
     }

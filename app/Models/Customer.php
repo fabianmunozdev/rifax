@@ -17,6 +17,7 @@ class Customer extends Model
     protected $fillable = [
         'phone',
         'name',
+        'name_confirmed_at',
         'document_number',
         'wa_id',
         'wa_user_id',
@@ -34,6 +35,7 @@ class Customer extends Model
         return [
             'last_interaction_at' => 'datetime',
             'accepted_privacy_at' => 'datetime',
+            'name_confirmed_at' => 'datetime',
         ];
     }
 

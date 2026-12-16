@@ -52,9 +52,8 @@ class OnboardingFlow
             return 'onboarding_privacy_consent';
         }
 
-        // Un nombre que solo viene del perfil de WhatsApp no sirve para el boleto.
-        if (! filled($customer->name)
-            || (! filled($customer->document_number) && $customer->name === $customer->wa_profile_name)) {
+        // El nombre del boleto debe escribirlo el cliente: el del perfil de WhatsApp no basta.
+        if (! filled($customer->name) || $customer->name_confirmed_at === null) {
             return 'onboarding_collect_name';
         }
 
@@ -116,6 +115,7 @@ class OnboardingFlow
 
         $customer->forceFill([
             'name' => $name,
+            'name_confirmed_at' => now(),
         ])->save();
 
         $nextStatus = $this->requiredPurchaseOnboardingStatus($customer);

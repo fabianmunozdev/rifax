@@ -54,6 +54,9 @@
         x-data="{ bottom() { this.$el.scrollTop = this.$el.scrollHeight } }"
         x-init="
             bottom();
+            {{-- En la bandeja la altura se calcula después de montar: bajar de nuevo. --}}
+            $nextTick(() => bottom());
+            setTimeout(() => bottom(), 150);
             {{-- Si el agente está cerca del final, seguir los mensajes nuevos. --}}
             let near = true;
             $el.addEventListener('scroll', () => near = $el.scrollHeight - $el.scrollTop - $el.clientHeight < 120);
