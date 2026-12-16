@@ -256,4 +256,28 @@ class HumanHandoffTest extends TestCase
             ]],
         ];
     }
+
+    public function test_conversation_view_lists_every_purchase_of_the_customer(): void
+    {
+        $agent = User::factory()->operator()->create();
+        $this->actingAs($agent);
+        $customer = $this->customer();
+        $customer->forceFill(['document_number' => '1110470213', 'wa_username' => 'ana.rifas', 'phone' => null])->save();
+        $raffleA = \App\Models\Raffle::factory()->published()->create(['title' => 'Casco KYT']);
+        $raffleB = \App\Models\Raffle::factory()->published()->create(['title' => 'Moto NS200']);
+        \App\Models\Purchase::factory()->for($customer)->for($raffleA)->create(['status' => 'paid', 'raffle_title_snapshot' => 'Casco KYT', 'total_amount' => 20000]);
+        \App\Models\Purchase::factory()->for($customer)->for($raffleA)->create(['status' => 'paid', 'raffle_title_snapshot' => 'Casco KYT', 'total_amount' => 10000]);
+        \App\Models\Purchase::factory()->for($customer)->for($raffleB)->create(['status' => 'payment_submitted', 'raffle_title_snapshot' => 'Moto NS200', 'total_amount' => 10000]);
+        $state = $this->stateFor($customer);
+
+        Livewire::test(ViewConversation::class, ['record' => $state->getRouteKey()])
+            ->assertOk()
+            ->assertSee('Compras del cliente')
+            ->assertSee('Casco KYT')
+            ->assertSee('Moto NS200')
+            ->assertSee('1110470213')
+            ->assertSee('@ana.rifas')
+            ->assertSee('$30.000')
+            ->assertDontSee('Compra en curso');
+    }
 }

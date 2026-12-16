@@ -26,6 +26,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Livewire;
@@ -74,73 +75,131 @@ class ConversationResource extends BaseResource
                     ->schema([
                         Livewire::make(ConversationChat::class)->key('conversation-chat'),
                     ]),
-                Section::make(__('admin.resources.conversations.sections.current_state'))
-                    ->columns(2)
+                // Quién es el cliente y qué ha comprado (no depende del paso actual del bot).
+                Section::make('Cliente')
+                    ->columnSpanFull()
+                    ->columns(3)
                     ->schema([
+                        TextEntry::make('customer.name')
+                            ->label('Nombre')
+                            ->url(fn (ConversationState $record): ?string => $record->customer !== null
+                                ? CustomerResource::getUrl('view', ['record' => $record->customer])
+                                : null)
+                            ->placeholder('Sin nombre'),
+                        TextEntry::make('customer.document_number')
+                            ->label('Cédula')
+                            ->copyable()
+                            ->placeholder('-'),
+                        TextEntry::make('customer_contact')
+                            ->label('WhatsApp')
+                            // Con los nombres de usuario de WhatsApp el cliente puede no tener teléfono.
+                            ->state(fn (ConversationState $record): ?string => collect([
+                                $record->customer?->phone,
+                                filled($record->customer?->wa_username) ? '@'.$record->customer->wa_username : null,
+                            ])->filter(fn (?string $value): bool => filled($value))->implode(' · ') ?: null)
+                            ->copyable()
+                            ->placeholder('-'),
+                        TextEntry::make('customer.accepted_privacy_at')
+                            ->label('Autorizó datos')
+                            ->dateTime()
+                            ->placeholder('No ha autorizado'),
+                        TextEntry::make('customer_paid_summary')
+                            ->label('Total pagado')
+                            ->state(function (ConversationState $record): ?string {
+                                $paid = $record->customer?->purchases()->where('status', 'paid')->withCount('numbers')->get();
+
+                                if ($paid === null || $paid->isEmpty()) {
+                                    return null;
+                                }
+
+                                $raffles = $paid->pluck('raffle_id')->unique()->count();
+
+                                return '$'.number_format((float) $paid->sum('total_amount'), 0, ',', '.')
+                                    .' · '.$paid->sum('numbers_count').' número(s) en '.$raffles.' rifa(s)';
+                            })
+                            ->placeholder('Sin compras pagadas'),
                         TextEntry::make('status')
+                            ->label('Atención')
                             ->badge()
                             // Con un asesor a cargo, el paso del bot no es lo relevante.
                             ->formatStateUsing(fn (?string $state, ConversationState $record): string => $record->isHandledByHuman()
                                 ? static::handoffLabel($record)
-                                : OperationsUi::conversationStatusLabel($state))
+                                : 'Bot · '.OperationsUi::conversationStatusLabel($state))
                             ->color(fn (?string $state, ConversationState $record): string => $record->isHandledByHuman()
                                 ? 'warning'
                                 : OperationsUi::conversationStatusColor($state)),
-                        TextEntry::make('substatus')
+                    ]),
+                // Solo mientras el cliente está comprando por el chat.
+                Section::make('Compra en curso')
+                    ->columnSpanFull()
+                    ->columns(3)
+                    ->visible(fn (ConversationState $record): bool => $record->current_raffle_id !== null || $record->purchase_id !== null)
+                    ->schema([
+                        TextEntry::make('currentRaffle.title')
+                            ->label(__('admin.resources.conversations.fields.raffle'))
                             ->placeholder('-'),
                         TextEntry::make('requested_quantity')
                             ->label(__('admin.resources.conversations.fields.requested_quantity'))
                             ->placeholder('-'),
-                        TextEntry::make('selection_mode')
-                            ->placeholder('-'),
                         TextEntry::make('selected_numbers_json')
                             ->label(__('admin.resources.conversations.fields.selected_numbers'))
-                            ->state(fn (ConversationState $record): string => collect($record->selected_numbers_json ?? [])
+                            ->state(fn (ConversationState $record): ?string => collect($record->selected_numbers_json ?? [])
                                 ->map(fn (array $item): string => (string) ($item['number'] ?? '-'))
-                                ->implode(', '))
-                            ->placeholder('-')
-                            ->columnSpanFull(),
-                        TextEntry::make('context_expires_at')
-                            ->label(__('admin.resources.conversations.fields.context_expires'))
-                            ->dateTime()
+                                ->implode(', ') ?: $record->purchase?->numbers()->pluck('number')->implode(', ') ?: null)
                             ->placeholder('-'),
-                    ]),
-                Section::make(__('admin.resources.conversations.sections.related_context'))
-                    ->columns(2)
-                    ->schema([
-                        TextEntry::make('customer_summary')
-                            ->label(__('admin.resources.conversations.fields.customer'))
-                            // Con los nombres de usuario de WhatsApp el cliente puede no tener teléfono.
-                            ->state(fn (ConversationState $record): ?string => collect([
-                                $record->customer?->name,
-                                $record->customer?->phone,
-                                filled($record->customer?->wa_username) ? '@'.$record->customer->wa_username : null,
-                            ])->filter(fn (?string $value): bool => filled($value))->implode(' · ') ?: null)
-                            ->url(fn (ConversationState $record): ?string => $record->customer !== null
-                                ? \App\Filament\Resources\Customers\CustomerResource::getUrl('view', ['record' => $record->customer])
-                                : null)
-                            ->placeholder('-'),
-                        TextEntry::make('currentRaffle.title')
-                            ->label(__('admin.resources.conversations.fields.raffle'))
-                            ->placeholder('-'),
-                        TextEntry::make('purchase.id')
+                        TextEntry::make('purchase.status')
                             ->label(__('admin.resources.conversations.fields.purchase'))
+                            ->badge()
+                            ->formatStateUsing(fn (?string $state): string => OperationsUi::purchaseStatusLabel($state))
+                            ->color(fn (?string $state): string => OperationsUi::purchaseStatusColor($state))
+                            ->url(fn (ConversationState $record): ?string => $record->purchase !== null
+                                ? PurchaseResource::getUrl('view', ['record' => $record->purchase])
+                                : null)
                             ->placeholder('-'),
                         TextEntry::make('payment.status')
                             ->label(__('admin.resources.conversations.fields.payment_status'))
-                            ->state(fn (ConversationState $record): ?string => $record->payment?->status)
                             ->badge()
                             ->formatStateUsing(fn (string $state): string => OperationsUi::paymentStatusLabel($state))
                             ->color(fn (string $state): string => OperationsUi::paymentStatusColor($state))
                             ->placeholder('-'),
-                        TextEntry::make('reservation.status')
-                            ->label(__('admin.resources.conversations.fields.reservation_status'))
+                        TextEntry::make('purchase.reserved_until')
+                            ->label('Reserva vence')
+                            ->dateTime()
                             ->placeholder('-'),
-                        TextEntry::make('follow_up_note')
-                            ->label(__('admin.resources.conversations.fields.follow_up_note'))
-                            ->state(fn (ConversationState $record): ?string => data_get($record->metadata_json, 'follow_up_note'))
-                            ->placeholder('-')
-                            ->columnSpanFull(),
+                    ]),
+                // Todas sus compras: puede tener varias en la misma rifa o en rifas distintas.
+                Section::make('Compras del cliente')
+                    ->columnSpanFull()
+                    ->schema([
+                        RepeatableEntry::make('customer_purchases')
+                            ->hiddenLabel()
+                            ->state(fn (ConversationState $record) => $record->customer?->purchases()
+                                ->with(['numbers', 'raffle'])
+                                ->latest('id')
+                                ->take(20)
+                                ->get())
+                            ->columns(5)
+                            ->placeholder('Este cliente aún no tiene compras.')
+                            ->schema([
+                                TextEntry::make('raffle_title_snapshot')
+                                    ->label('Rifa')
+                                    ->state(fn ($record): string => $record->raffle_title_snapshot ?: $record->raffle?->title ?: '-')
+                                    ->url(fn ($record): string => PurchaseResource::getUrl('view', ['record' => $record])),
+                                TextEntry::make('numbers_list')
+                                    ->label('Números')
+                                    ->state(fn ($record): string => $record->numbers->pluck('number')->implode(', ') ?: '-'),
+                                TextEntry::make('status')
+                                    ->label('Estado')
+                                    ->badge()
+                                    ->formatStateUsing(fn (?string $state): string => OperationsUi::purchaseStatusLabel($state))
+                                    ->color(fn (?string $state): string => OperationsUi::purchaseStatusColor($state)),
+                                TextEntry::make('total_amount')
+                                    ->label('Total')
+                                    ->formatStateUsing(fn ($state): string => '$'.number_format((float) $state, 0, ',', '.')),
+                                TextEntry::make('created_at')
+                                    ->label('Fecha')
+                                    ->dateTime(),
+                            ]),
                     ]),
                 Section::make(__('admin.resources.conversations.sections.recent_activity'))
                     ->columns(2)
