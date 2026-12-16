@@ -33,17 +33,15 @@ use UnitEnum;
 
 class ContentEntryResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::WhatsApp;
+
+    protected static ?int $navigationSort = 2;
+
     protected static ?string $model = ContentEntry::class;
 
     protected static ?string $translationKey = 'content_entries';
 
-    protected static ?string $navigationGroupTranslationKey = 'admin.navigation.groups.configuration';
-
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Configuración';
-
-    protected static ?int $navigationSort = 30;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?string $navigationLabel = 'Entradas de contenido';
 

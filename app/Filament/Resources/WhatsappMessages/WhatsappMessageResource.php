@@ -31,6 +31,10 @@ use InvalidArgumentException;
 
 class WhatsappMessageResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::WhatsApp;
+
+    protected static ?int $navigationSort = 1;
+
     protected static ?string $model = WhatsappMessage::class;
 
     protected static ?string $translationKey = 'whatsapp_messages';

@@ -45,13 +45,15 @@ use InvalidArgumentException;
 
 class ConversationResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Attention;
+
+    protected static ?int $navigationSort = 1;
+
     protected static ?string $model = ConversationState::class;
 
     protected static ?string $translationKey = 'conversations';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
-
-    protected static ?int $navigationSort = 16;
 
     protected static ?string $navigationLabel = 'Conversations';
 

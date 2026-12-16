@@ -25,17 +25,15 @@ use UnitEnum;
 
 class LegalPageResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Configuration;
+
+    protected static ?int $navigationSort = 3;
+
     protected static ?string $model = LegalPage::class;
 
     protected static ?string $translationKey = 'legal_pages';
 
-    protected static ?string $navigationGroupTranslationKey = 'admin.navigation.groups.configuration';
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedScale;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Configuración';
-
-    protected static ?int $navigationSort = 40;
 
     protected static ?string $navigationLabel = 'Páginas legales';
 

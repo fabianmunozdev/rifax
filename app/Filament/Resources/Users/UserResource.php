@@ -27,17 +27,15 @@ use UnitEnum;
 
 class UserResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::AccessControl;
+
+    protected static ?int $navigationSort = 1;
+
     protected static ?string $model = User::class;
 
     protected static ?string $translationKey = 'users';
 
-    protected static ?string $navigationGroupTranslationKey = 'admin.navigation.groups.access_control';
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Control de acceso';
-
-    protected static ?int $navigationSort = 10;
 
     protected static ?string $navigationLabel = 'Users';
 

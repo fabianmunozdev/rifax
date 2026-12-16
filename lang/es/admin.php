@@ -14,6 +14,9 @@ return [
     ],
     'navigation' => [
         'groups' => [
+            'attention' => 'Atención diaria',
+            'sales' => 'Rifas y ventas',
+            'whatsapp' => 'WhatsApp',
             'configuration' => 'Configuración',
             'access_control' => 'Control de acceso',
         ],
@@ -132,7 +135,7 @@ return [
             'plural' => 'páginas legales',
         ],
         'content_entries' => [
-            'navigation' => 'Entradas de contenido',
+            'navigation' => 'Textos del bot',
             'singular' => 'entrada de contenido',
             'plural' => 'entradas de contenido',
         ],

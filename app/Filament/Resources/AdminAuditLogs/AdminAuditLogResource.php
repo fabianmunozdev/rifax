@@ -23,17 +23,15 @@ use UnitEnum;
 
 class AdminAuditLogResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::AccessControl;
+
+    protected static ?int $navigationSort = 2;
+
     protected static ?string $model = AdminAuditLog::class;
 
     protected static ?string $translationKey = 'admin_audit_logs';
 
-    protected static ?string $navigationGroupTranslationKey = 'admin.navigation.groups.access_control';
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
-
-    protected static ?int $navigationSort = 90;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Control de acceso';
 
     protected static ?string $navigationLabel = 'Registros de auditoría';
 

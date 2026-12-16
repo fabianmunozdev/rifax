@@ -29,13 +29,15 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CustomerResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Sales;
+
+    protected static ?int $navigationSort = 4;
+
     protected static ?string $model = Customer::class;
 
     protected static ?string $translationKey = 'customers';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
-
-    protected static ?int $navigationSort = 15;
 
     protected static ?string $navigationLabel = 'Customers';
 

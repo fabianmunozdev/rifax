@@ -40,6 +40,10 @@ use InvalidArgumentException;
 
 class TicketResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Sales;
+
+    protected static ?int $navigationSort = 3;
+
     protected static ?string $model = Ticket::class;
 
     protected static ?string $translationKey = 'tickets';
