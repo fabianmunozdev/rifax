@@ -81,6 +81,6 @@ class ProcessWhatsappStatusUpdateAction
             return now();
         }
 
-        return Carbon::createFromTimestamp((int) $timestamp);
+        return Carbon::createFromTimestamp((int) $timestamp, config('app.timezone'));
     }
 }

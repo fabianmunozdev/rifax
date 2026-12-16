@@ -158,7 +158,7 @@ final class PickerPurchaseOrchestrator
     public static function renderOnboardingPrompt(string $status): string
     {
         return match ($status) {
-            'onboarding_privacy_consent' => 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación. Responde ACEPTAR o NO ACEPTAR por este mismo chat de WhatsApp.',
+            'onboarding_privacy_consent' => 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación. Puedes leer nuestra política de tratamiento de datos aquí: '.url('/'.\App\Models\LegalPage::PRIVACY).' Responde ACEPTAR o NO ACEPTAR por este mismo chat de WhatsApp.',
             'onboarding_collect_name' => 'Para continuar con tu compra, por favor responde con tu nombre completo en este chat de WhatsApp.',
             'onboarding_collect_document' => 'Ahora responde con tu número de cédula (solo números) en este chat de WhatsApp.',
             default => '',

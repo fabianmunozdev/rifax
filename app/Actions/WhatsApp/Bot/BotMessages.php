@@ -26,6 +26,7 @@ class BotMessages
     public function renderPrivacyConsentPrompt(): WhatsAppReply|string
     {
         $body = 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación.'.PHP_EOL.PHP_EOL
+            .'Puedes leer nuestra política de tratamiento de datos aquí: '.url('/'.\App\Models\LegalPage::PRIVACY).PHP_EOL.PHP_EOL
             .'Responde ACEPTAR o NO ACEPTAR, o usa los botones de abajo.';
 
         return WhatsAppReply::make($body, [
