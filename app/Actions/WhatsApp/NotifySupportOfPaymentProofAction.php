@@ -83,10 +83,10 @@ class NotifySupportOfPaymentProofAction
                 .'Compra: #{purchase_id}'.PHP_EOL
                 .'Pago: #{payment_id}'.PHP_EOL
                 .'Cliente: {customer_name}'.PHP_EOL
-                .'Telefono: {customer_phone}'.PHP_EOL
+                .'Teléfono: {customer_phone}'.PHP_EOL
                 .'Documento: {customer_document}'.PHP_EOL
                 .'Rifa: {raffle_title}'.PHP_EOL
-                .'Numeros: {purchase_numbers}'.PHP_EOL
+                .'Números: {purchase_numbers}'.PHP_EOL
                 .'Total: {purchase_total}'.PHP_EOL
                 .'Comprobante: {proof_url}'.PHP_EOL
                 .'Revisar pago: {payment_admin_url}',

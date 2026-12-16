@@ -109,7 +109,7 @@ class RaffleNumberPickerController extends Controller
 
         if ($validator->fails()) {
             return response()->json([
-                'message' => 'Los parametros de carga de numeros no son validos.',
+                'message' => 'Los parámetros de carga de números no son válidos.',
                 'errors' => $validator->errors(),
             ], 422);
         }
@@ -175,13 +175,13 @@ class RaffleNumberPickerController extends Controller
 
         if ($invalidNumbers !== []) {
             return response()->json([
-                'message' => "La seleccion contiene numeros invalidos. Cada numero debe tener exactamente {$digits} cifra(s).",
+                'message' => "La selección contiene números inválidos. Cada número debe tener exactamente {$digits} cifra(s).",
             ], 422);
         }
 
         if ($selectedNumbers->unique()->count() !== $selectedNumbers->count()) {
             return response()->json([
-                'message' => 'No puedes repetir numeros en la misma seleccion.',
+                'message' => 'No puedes repetir números en la misma selección.',
             ], 422);
         }
 
@@ -192,7 +192,7 @@ class RaffleNumberPickerController extends Controller
 
         if ($raffleNumbers->count() !== $selectedNumbers->count()) {
             return response()->json([
-                'message' => 'Uno o mas numeros ya no existen en el catalogo de esta rifa.',
+                'message' => 'Uno o más números ya no existen en el catálogo de esta rifa.',
             ], 422);
         }
 
@@ -204,7 +204,7 @@ class RaffleNumberPickerController extends Controller
 
         if ($unavailableNumbers !== []) {
             return response()->json([
-                'message' => 'Uno o mas numeros ya no estan disponibles. Actualiza la pagina y elige nuevamente.',
+                'message' => 'Uno o más números ya no están disponibles. Actualiza la página y elige nuevamente.',
             ], 422);
         }
 
@@ -298,12 +298,12 @@ class RaffleNumberPickerController extends Controller
             ->all();
         if ($invalidNumbers !== []) {
             return response()->json([
-                'message' => "La seleccion contiene numeros invalidos. Cada numero debe tener exactamente {$digits} cifra(s).",
+                'message' => "La selección contiene números inválidos. Cada número debe tener exactamente {$digits} cifra(s).",
             ], 422);
         }
         if ($selectedNumbers->unique()->count() !== $selectedNumbers->count()) {
             return response()->json([
-                'message' => 'No puedes repetir numeros en la misma seleccion.',
+                'message' => 'No puedes repetir números en la misma selección.',
             ], 422);
         }
 
@@ -313,7 +313,7 @@ class RaffleNumberPickerController extends Controller
             ->keyBy('number');
         if ($raffleNumbers->count() !== $selectedNumbers->count()) {
             return response()->json([
-                'message' => 'Uno o mas numeros ya no existen en el catalogo de esta rifa.',
+                'message' => 'Uno o más números ya no existen en el catálogo de esta rifa.',
             ], 422);
         }
 
@@ -324,7 +324,7 @@ class RaffleNumberPickerController extends Controller
             ->all();
         if ($unavailableNumbers !== []) {
             return response()->json([
-                'message' => 'Uno o mas numeros ya no estan disponibles. Actualiza la pagina y elige nuevamente.',
+                'message' => 'Uno o más números ya no están disponibles. Actualiza la página y elige nuevamente.',
             ], 422);
         }
 

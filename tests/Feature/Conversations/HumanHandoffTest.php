@@ -42,12 +42,17 @@ class HumanHandoffTest extends TestCase
 
         $outboundBefore = WhatsappMessage::query()->where('direction', 'outbound')->count();
 
-        $this->postSignedWhatsappWebhook($this->textPayload('Hola? sigo esperando'))
+        // Mientras espera, se le confirma una sola vez que su mensaje quedó registrado.
+        $notice = $this->postSignedWhatsappWebhook($this->textPayload('Hola? sigo esperando'))->assertOk();
+        $this->assertStringContainsString('quedó registrado', $notice->json('responses.0.reply'));
+        $this->assertSame(ConversationState::HANDOFF_REQUESTED, $state->fresh()->handoff_status);
+
+        $this->postSignedWhatsappWebhook($this->textPayload('¿Alguien?'))
             ->assertOk()
             ->assertJsonPath('responses.0.reply', null)
             ->assertJsonPath('responses.0.handoff_status', ConversationState::HANDOFF_REQUESTED);
 
-        $this->assertSame($outboundBefore, WhatsappMessage::query()->where('direction', 'outbound')->count());
+        $this->assertSame($outboundBefore + 1, WhatsappMessage::query()->where('direction', 'outbound')->count());
         $this->assertDatabaseHas('whatsapp_messages', ['direction' => 'inbound', 'body_text' => 'Hola? sigo esperando']);
     }
 
@@ -61,7 +66,7 @@ class HumanHandoffTest extends TestCase
         $this->assertNull($state->fresh()->handoff_status);
     }
 
-    public function test_menu_does_not_interrupt_an_active_agent(): void
+    public function test_customer_can_return_to_the_bot_with_menu_even_with_an_active_agent(): void
     {
         $agent = User::factory()->operator()->create();
         $state = $this->stateFor($this->customer(), [
@@ -70,7 +75,22 @@ class HumanHandoffTest extends TestCase
             'handoff_started_at' => now(),
         ]);
 
-        $this->postSignedWhatsappWebhook($this->textPayload('MENU'))
+        $response = $this->postSignedWhatsappWebhook($this->textPayload('MENU'));
+
+        $this->assertStringContainsString('1. Comprar', $response->json('responses.0.reply'));
+        $this->assertNull($state->fresh()->handoff_status);
+    }
+
+    public function test_other_messages_do_not_interrupt_an_active_agent(): void
+    {
+        $agent = User::factory()->operator()->create();
+        $state = $this->stateFor($this->customer(), [
+            'handoff_status' => 'active',
+            'assigned_user_id' => $agent->id,
+            'handoff_started_at' => now(),
+        ]);
+
+        $this->postSignedWhatsappWebhook($this->textPayload('gracias, espero'))
             ->assertJsonPath('responses.0.reply', null);
 
         $this->assertSame('active', $state->fresh()->handoff_status);

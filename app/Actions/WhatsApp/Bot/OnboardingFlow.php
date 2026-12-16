@@ -52,7 +52,9 @@ class OnboardingFlow
             return 'onboarding_privacy_consent';
         }
 
-        if (! filled($customer->name)) {
+        // Un nombre que solo viene del perfil de WhatsApp no sirve para el boleto.
+        if (! filled($customer->name)
+            || (! filled($customer->document_number) && $customer->name === $customer->wa_profile_name)) {
             return 'onboarding_collect_name';
         }
 
@@ -65,7 +67,7 @@ class OnboardingFlow
 
     public function handleOnboardingPrivacyConsent(Customer $customer, ConversationState $state, string $text, ?WhatsappMessage $inbound = null): WhatsAppReply|string
     {
-        if (in_array($text, ['1', 'ACEPTO', 'ACEPTAR', 'SI ACEPTO', 'SÍ ACEPTO'], true)) {
+        if (in_array($text, ['1', 'ACEPTO', 'ACEPTAR', 'SI ACEPTO', 'SÍ ACEPTO', 'SI', 'SÍ', 'AUTORIZO'], true)) {
             $this->recordConsent($customer, $state, PrivacyConsent::DECISION_ACCEPTED, $inbound);
 
             $customer->forceFill([
@@ -79,7 +81,7 @@ class OnboardingFlow
             return $this->botMessages->renderCollectNamePrompt();
         }
 
-        if (in_array($text, ['2', 'NO ACEPTO', 'NO', 'RECHAZO'], true)) {
+        if (in_array($text, ['2', 'NO ACEPTO', 'NO ACEPTAR', 'NO', 'RECHAZO', 'NO AUTORIZO'], true)) {
             $this->recordConsent($customer, $state, PrivacyConsent::DECISION_REJECTED, $inbound);
             $this->botRaffles->resetToMainMenu($state);
 

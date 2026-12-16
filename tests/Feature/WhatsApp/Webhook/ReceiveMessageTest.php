@@ -79,7 +79,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
 
-        $this->assertStringContainsString('Responde ACEPTAR o NO ACEPTAR', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('Responde ACEPTO o NO ACEPTO', $response->json('responses.0.reply'));
         $this->assertNotEmpty($response->json('responses.0.reply_buttons'));
 
         $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'));
@@ -298,7 +298,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'main_menu');
 
-        $this->assertStringContainsString('Estas son tus opciones', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('1. Comprar', $response->json('responses.0.reply'));
     }
 
     public function test_it_validates_the_minimum_quantity_before_continuing(): void

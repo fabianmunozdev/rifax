@@ -79,8 +79,13 @@ class ConversationResource extends BaseResource
                     ->schema([
                         TextEntry::make('status')
                             ->badge()
-                            ->formatStateUsing(fn (?string $state): string => OperationsUi::conversationStatusLabel($state))
-                            ->color(fn (?string $state): string => OperationsUi::conversationStatusColor($state)),
+                            // Con un asesor a cargo, el paso del bot no es lo relevante.
+                            ->formatStateUsing(fn (?string $state, ConversationState $record): string => $record->isHandledByHuman()
+                                ? static::handoffLabel($record)
+                                : OperationsUi::conversationStatusLabel($state))
+                            ->color(fn (?string $state, ConversationState $record): string => $record->isHandledByHuman()
+                                ? 'warning'
+                                : OperationsUi::conversationStatusColor($state)),
                         TextEntry::make('substatus')
                             ->placeholder('-'),
                         TextEntry::make('requested_quantity')
@@ -103,9 +108,17 @@ class ConversationResource extends BaseResource
                 Section::make(__('admin.resources.conversations.sections.related_context'))
                     ->columns(2)
                     ->schema([
-                        TextEntry::make('customer.phone')
+                        TextEntry::make('customer_summary')
                             ->label(__('admin.resources.conversations.fields.customer'))
-                            ->copyable()
+                            // Con los nombres de usuario de WhatsApp el cliente puede no tener teléfono.
+                            ->state(fn (ConversationState $record): ?string => collect([
+                                $record->customer?->name,
+                                $record->customer?->phone,
+                                filled($record->customer?->wa_username) ? '@'.$record->customer->wa_username : null,
+                            ])->filter(fn (?string $value): bool => filled($value))->implode(' · ') ?: null)
+                            ->url(fn (ConversationState $record): ?string => $record->customer !== null
+                                ? \App\Filament\Resources\Customers\CustomerResource::getUrl('view', ['record' => $record->customer])
+                                : null)
                             ->placeholder('-'),
                         TextEntry::make('currentRaffle.title')
                             ->label(__('admin.resources.conversations.fields.raffle'))
@@ -115,10 +128,11 @@ class ConversationResource extends BaseResource
                             ->placeholder('-'),
                         TextEntry::make('payment.status')
                             ->label(__('admin.resources.conversations.fields.payment_status'))
-                            ->state(fn (ConversationState $record): string => $record->payment?->status ?: 'unknown')
+                            ->state(fn (ConversationState $record): ?string => $record->payment?->status)
                             ->badge()
                             ->formatStateUsing(fn (string $state): string => OperationsUi::paymentStatusLabel($state))
-                            ->color(fn (string $state): string => OperationsUi::paymentStatusColor($state)),
+                            ->color(fn (string $state): string => OperationsUi::paymentStatusColor($state))
+                            ->placeholder('-'),
                         TextEntry::make('reservation.status')
                             ->label(__('admin.resources.conversations.fields.reservation_status'))
                             ->placeholder('-'),

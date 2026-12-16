@@ -60,8 +60,15 @@ class MainMenuFlow
             '4' => $this->botMessages->renderStatistics(),
             '5' => $this->botMessages->renderUpcomingRaffles(),
             '6' => $this->botMessages->renderConditions(),
-            '7' => $this->botMessages->renderHelp(),
+            '7' => $this->openHelpMenu($state),
         };
+    }
+
+    public function openHelpMenu(ConversationState $state): WhatsAppReply|string
+    {
+        $state->forceFill(['status' => 'info_help'])->save();
+
+        return $this->botMessages->renderHelp();
     }
 
     public function shouldReenterClosedPurchaseFlow(ConversationState $state, string $text): bool
@@ -101,7 +108,7 @@ class MainMenuFlow
         $norm = $this->botKeywords->normalizeKeywordText($text);
 
         return match (true) {
-            $this->botKeywords->containsAnyKeyword($norm, ['AYUDA']) => $this->botMessages->renderHelp(),
+            $this->botKeywords->containsAnyKeyword($norm, ['AYUDA']) => $this->openHelpMenu($state),
             $this->botKeywords->containsAnyKeyword($norm, ['CONDICIONES']) => $this->botMessages->renderConditions(),
             $this->botKeywords->containsAnyKeyword($norm, ['PAGOS', 'METODOS DE PAGO']) => $this->botMessages->renderPaymentMethods(),
             $this->botKeywords->containsAnyKeyword($norm, ['SORTEO']) => $this->botMessages->renderDrawDate($state),

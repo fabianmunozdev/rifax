@@ -35,7 +35,7 @@ class SubmitPaymentProofAction
     ): Payment {
         // Disco privado: los comprobantes contienen datos bancarios y solo se sirven al panel con sesión.
         $storageDisk = PaymentProof::STORAGE_DISK;
-        $mediaId = (string) Arr::get($whatsappMessage->payload_json, 'image.id', '');
+        $mediaId = (string) (Arr::get($whatsappMessage->payload_json, 'image.id') ?: Arr::get($whatsappMessage->payload_json, 'document.id', ''));
         $downloadMeta = null;
         $downloadError = null;
 

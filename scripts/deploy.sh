@@ -36,6 +36,10 @@ echo "Versión: $RIFAX_IMAGE_TAG ($(git log -1 --format=%s))"
 
 log "Construyendo imágenes"
 "${COMPOSE[@]}" build --pull
+# "latest" apunta siempre a la versión desplegada: así un "docker compose up"
+# manual (sin RIFAX_IMAGE_TAG) nunca levanta una imagen vieja.
+docker tag "rifax-app:$RIFAX_IMAGE_TAG" rifax-app:latest
+docker tag "rifax-web:$RIFAX_IMAGE_TAG" rifax-web:latest
 
 log "Levantando base de datos y Redis"
 "${COMPOSE[@]}" up -d --wait postgres redis
