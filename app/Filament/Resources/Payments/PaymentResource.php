@@ -387,7 +387,7 @@ class PaymentResource extends BaseResource
         return Action::make('open_purchase')
             ->label(__('admin.resources.payments.actions.open_purchase'))
             ->icon(Heroicon::OutlinedShoppingCart)
-            ->color(Color::Amber)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::PurchasesView))
             ->disabled(fn (Payment $record): bool => $record->purchase === null)
             ->url(
@@ -403,7 +403,7 @@ class PaymentResource extends BaseResource
         return Action::make('open_raffle')
             ->label(__('admin.resources.payments.actions.open_raffle'))
             ->icon(Heroicon::OutlinedGiftTop)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesView))
             ->disabled(fn (Payment $record): bool => $record->purchase?->raffle === null)
             ->url(
@@ -419,7 +419,7 @@ class PaymentResource extends BaseResource
         return Action::make('open_ticket')
             ->label(__('admin.resources.payments.actions.open_ticket'))
             ->icon(Heroicon::OutlinedQrCode)
-            ->color('success')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::TicketsView))
             ->disabled(fn (Payment $record): bool => $record->purchase?->ticket === null)
             ->url(

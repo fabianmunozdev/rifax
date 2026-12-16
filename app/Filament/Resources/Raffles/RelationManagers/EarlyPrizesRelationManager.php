@@ -200,7 +200,7 @@ class EarlyPrizesRelationManager extends RelationManager
         return Action::make('publish_early_prize_result')
             ->label('Publicar resultado')
             ->icon(Heroicon::OutlinedTrophy)
-            ->color('success')
+            ->color('primary')
             ->visible(fn (RaffleEarlyPrize $record): bool => $record->result_published_at === null
                 && PanelAccess::allows(PanelPermission::RafflesManage))
             ->modalHeading(fn (RaffleEarlyPrize $record): string => 'Resultado: '.$record->title)

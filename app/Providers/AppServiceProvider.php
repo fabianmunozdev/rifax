@@ -36,5 +36,12 @@ class AppServiceProvider extends ServiceProvider
         ] as $component) {
             $component::configureUsing(fn ($instance) => $instance->translateLabel());
         }
+
+        // Jerarquía de botones: una sola acción principal rellena por pantalla;
+        // editar y abrir son secundarias (borde); borrar va en rojo pero sin relleno.
+        \Filament\Actions\EditAction::configureUsing(fn ($action) => $action->color('gray'));
+        foreach ([\Filament\Actions\DeleteAction::class, \Filament\Actions\ForceDeleteAction::class] as $delete) {
+            $delete::configureUsing(fn ($action) => $action->outlined());
+        }
     }
 }
