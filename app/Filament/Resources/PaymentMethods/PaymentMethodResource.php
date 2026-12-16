@@ -31,17 +31,15 @@ use UnitEnum;
 
 class PaymentMethodResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Configuration;
+
+    protected static ?int $navigationSort = 2;
+
     protected static ?string $model = PaymentMethod::class;
 
     protected static ?string $translationKey = 'payment_methods';
 
-    protected static ?string $navigationGroupTranslationKey = 'admin.navigation.groups.configuration';
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Configuración';
-
-    protected static ?int $navigationSort = 20;
 
     protected static ?string $navigationLabel = 'Métodos de pago';
 

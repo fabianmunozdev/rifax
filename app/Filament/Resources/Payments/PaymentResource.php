@@ -38,6 +38,10 @@ use InvalidArgumentException;
 
 class PaymentResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Attention;
+
+    protected static ?int $navigationSort = 2;
+
     protected static ?string $model = Payment::class;
 
     protected static ?string $translationKey = 'payments';
@@ -460,5 +464,23 @@ class PaymentResource extends BaseResource
             'approved' => __('admin.operations.payment_statuses.approved'),
             'rejected' => __('admin.operations.payment_statuses.rejected'),
         ];
+    }
+
+    /** Pagos con comprobante esperando revisión: lo que más urge atender. */
+    public static function getNavigationBadge(): ?string
+    {
+        $count = \App\Models\Payment::query()->where('status', 'pending_review')->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Pagos por revisar';
     }
 }

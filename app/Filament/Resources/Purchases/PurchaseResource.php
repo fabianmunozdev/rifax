@@ -35,6 +35,10 @@ use InvalidArgumentException;
 
 class PurchaseResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Sales;
+
+    protected static ?int $navigationSort = 2;
+
     protected static ?string $model = Purchase::class;
 
     protected static ?string $translationKey = 'purchases';

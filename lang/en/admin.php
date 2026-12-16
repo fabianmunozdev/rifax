@@ -14,6 +14,9 @@ return [
     ],
     'navigation' => [
         'groups' => [
+            'attention' => 'Daily work',
+            'sales' => 'Raffles & sales',
+            'whatsapp' => 'WhatsApp',
             'configuration' => 'Configuration',
             'access_control' => 'Access Control',
         ],

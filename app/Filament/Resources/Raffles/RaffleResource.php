@@ -43,6 +43,10 @@ use InvalidArgumentException;
 
 class RaffleResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Sales;
+
+    protected static ?int $navigationSort = 1;
+
     protected static ?string $model = Raffle::class;
 
     protected static ?string $translationKey = 'raffles';

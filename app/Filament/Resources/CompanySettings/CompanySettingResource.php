@@ -27,17 +27,15 @@ use UnitEnum;
 
 class CompanySettingResource extends BaseResource
 {
+    protected static string|\UnitEnum|null $navigationGroup = \App\Filament\Support\AdminNavigationGroup::Configuration;
+
+    protected static ?int $navigationSort = 1;
+
     protected static ?string $model = CompanySetting::class;
 
     protected static ?string $translationKey = 'company_settings';
 
-    protected static ?string $navigationGroupTranslationKey = 'admin.navigation.groups.configuration';
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Configuración';
-
-    protected static ?int $navigationSort = 10;
 
     protected static ?string $navigationLabel = 'Configuración de empresa';
 

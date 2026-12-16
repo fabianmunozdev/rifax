@@ -44,6 +44,12 @@ class AdminPanelProvider extends PanelProvider
             ->favicon(asset('favicon.ico'))
             ->spa()
             ->sidebarCollapsibleOnDesktop()
+            // Etiquetas en closure: se traducen al mostrar el menú, ya con el idioma del panel.
+            ->navigationGroups(collect(\App\Filament\Support\AdminNavigationGroup::cases())
+                ->mapWithKeys(fn (\App\Filament\Support\AdminNavigationGroup $group): array => [
+                    $group->name => \Filament\Navigation\NavigationGroup::make(fn (): string => $group->getLabel()),
+                ])
+                ->all())
             ->unsavedChangesAlerts()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
