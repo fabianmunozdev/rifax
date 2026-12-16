@@ -43,9 +43,9 @@ class SendPurchasePaidWhatsappNotificationAction
             ?: (function () use ($variables): string {
                 $base = "Hola {$variables['customer_name']}, tu pago para {$variables['raffle_title']} fue aprobado. ";
                 if (filled($variables['ticket_url'] ?? null)) {
-                    $base .= "Tu boleto oficial: {$variables['ticket_url']} . ";
+                    $base .= "Puedes ver tu boleto aquí: {$variables['ticket_url']} ";
                 }
-                $base .= 'Cualquier novedad nos comunicamos por este medio. Gracias por tu participacion.';
+                $base .= 'Cualquier novedad te la comunicaremos por este medio. Gracias por participar.';
 
                 return $base;
             })();

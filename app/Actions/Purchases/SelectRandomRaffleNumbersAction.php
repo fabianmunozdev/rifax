@@ -13,11 +13,11 @@ class SelectRandomRaffleNumbersAction
     public function execute(Raffle $raffle, int $quantity): array
     {
         if ($quantity < 1) {
-            throw new InvalidArgumentException('La cantidad solicitada para asignacion aleatoria no es valida.');
+            throw new InvalidArgumentException('La cantidad solicitada para asignación aleatoria no es válida.');
         }
 
         if ($quantity > $raffle->expectedNumberCatalogCount()) {
-            throw new InvalidArgumentException('La cantidad solicitada excede el total de numeros de esta rifa.');
+            throw new InvalidArgumentException('La cantidad solicitada excede el total de números de esta rifa.');
         }
 
         $availableCount = $raffle->numbers()
@@ -25,7 +25,7 @@ class SelectRandomRaffleNumbersAction
             ->count();
 
         if ($availableCount < $quantity) {
-            throw new InvalidArgumentException('No hay suficientes numeros disponibles para asignacion aleatoria en este momento.');
+            throw new InvalidArgumentException('No hay suficientes números disponibles para asignación aleatoria en este momento.');
         }
 
         if (! $raffle->random_selection_by_blocks) {
@@ -88,7 +88,7 @@ class SelectRandomRaffleNumbersAction
         }
 
         if (count($selectedNumbers) !== $quantity) {
-            throw new InvalidArgumentException('No hay suficientes numeros disponibles para asignacion aleatoria en este momento.');
+            throw new InvalidArgumentException('No hay suficientes números disponibles para asignación aleatoria en este momento.');
         }
 
         return $selectedNumbers;

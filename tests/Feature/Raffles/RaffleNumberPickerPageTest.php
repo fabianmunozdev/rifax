@@ -137,7 +137,7 @@ class RaffleNumberPickerPageTest extends TestCase
         $response = $this->get('/rifa/'.$raffle->slug.'/numeros?per_page=5');
 
         $response->assertUnprocessable()
-            ->assertJsonPath('message', 'Los parametros de carga de numeros no son validos.')
+            ->assertJsonPath('message', 'Los parámetros de carga de números no son válidos.')
             ->assertJsonValidationErrors(['per_page']);
     }
 

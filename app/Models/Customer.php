@@ -21,6 +21,7 @@ class Customer extends Model
         'wa_id',
         'wa_user_id',
         'wa_username',
+        'wa_profile_name',
         'last_interaction_at',
         'accepted_privacy_at',
     ];

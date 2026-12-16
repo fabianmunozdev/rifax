@@ -104,15 +104,22 @@ class ProcessIncomingWhatsappMessageAction
 
         $conversationState = $conversationState->fresh();
 
+        $reply = null;
+
         if ($conversationState->isHandledByHuman()) {
             $humanResult = $this->handleHumanConversation($customer, $conversationState, $inboundMessage);
 
-            if ($humanResult !== null) {
+            if ($humanResult !== null && ! ($humanResult['wait_notice'] ?? false)) {
                 return $humanResult;
+            }
+
+            if ($humanResult !== null) {
+                $reply = 'Tu mensaje quedó registrado y un asesor te responderá por este chat lo antes posible.'.PHP_EOL.PHP_EOL
+                    .'Si prefieres volver a las opciones automáticas, escribe MENU.';
             }
         }
 
-        $reply = $this->resolveReply($customer, $conversationState, $inboundMessage);
+        $reply ??= $this->resolveReply($customer, $conversationState, $inboundMessage);
 
         if ($reply instanceof WhatsAppReply && $reply->hasButtons()) {
             $outboundMessage = WhatsappMessage::query()->create([
@@ -217,8 +224,14 @@ class ProcessIncomingWhatsappMessageAction
             $customer->wa_username = $identity['username'];
         }
 
+        // El nombre de perfil de WhatsApp se guarda aparte: solo se usa como
+        // nombre del cliente mientras este no haya dado el suyo.
         if ($identity['name'] !== null) {
-            $customer->name = $identity['name'];
+            $customer->wa_profile_name = mb_substr($identity['name'], 0, 255);
+
+            if (! filled($customer->name)) {
+                $customer->name = $identity['name'];
+            }
         }
 
         $customer->last_interaction_at = now();
@@ -368,6 +381,12 @@ class ProcessIncomingWhatsappMessageAction
         $text = trim(Str::upper($rawText));
         $normText = $this->botKeywords->normalizeKeywordText($text);
 
+        // El saludo solo abre una conversación nueva (primera vez o tras horas sin hablar).
+        $this->botMessages->setGreeting(
+            $state->last_user_message_at === null
+            || $state->last_user_message_at->lt(now()->subHours((int) config('rifax.bot.greeting_gap_hours', 6)))
+        );
+
         if ($this->botKeywords->isMenuCommand($normText)) {
             $this->botRaffles->resetToMainMenu($state);
 
@@ -411,8 +430,17 @@ class ProcessIncomingWhatsappMessageAction
                 .'Para volver al menú principal escribe MENU.';
         }
 
-        if ($inboundMessage->message_type === 'image' && ! in_array($state->status, ['purchase_payment_instructions', 'purchase_rejected', 'purchase_under_review'], true)) {
-            return WhatsAppReply::prefixed('Recibimos una imagen, pero ahora mismo no estamos esperando un comprobante de pago.'.PHP_EOL.PHP_EOL, $this->botMessages->renderMainMenu());
+        if (($mediaReply = $this->replyToNonTextMessage($state, $inboundMessage)) !== null) {
+            return $mediaReply;
+        }
+
+        // COMPRAR funciona desde el menú y la ayuda, no solo tras una compra cerrada.
+        if (in_array($state->status, ['main_menu', 'info_help'], true)
+            && $normText !== '1'
+            && $this->botKeywords->isRepurchaseShortcut($normText)) {
+            $this->botRaffles->resetToMainMenu($state);
+
+            return $this->mainMenuFlow->handleMainMenu($customer, $state->fresh(), '1');
         }
 
         if ($this->botKeywords->isFaqShortcut($normText)) {
@@ -433,6 +461,7 @@ class ProcessIncomingWhatsappMessageAction
 
         return match ($state->status) {
             'main_menu' => $this->mainMenuFlow->handleMainMenu($customer, $state, $text),
+            'info_help' => $this->handleHelpMenu($customer, $state, $text, $rawText),
             'purchase_select_raffle' => $this->purchaseFlow->handlePurchaseSelectRaffle($state, $text),
             'purchase_enter_quantity' => $this->purchaseFlow->handlePurchaseEnterQuantity($state, $text),
             'purchase_choose_mode' => $this->purchaseFlow->handlePurchaseChooseMode($customer, $state, $text),
@@ -445,6 +474,72 @@ class ProcessIncomingWhatsappMessageAction
             'onboarding_collect_name' => ($this->onboardingFlow->handleOnboardingCollectName($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),
             'onboarding_collect_document' => ($this->onboardingFlow->handleOnboardingCollectDocument($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),
             default => $this->botMessages->renderMainMenu(),
+        };
+    }
+
+    /**
+     * Audios, videos, stickers, ubicaciones y archivos que no son un comprobante
+     * esperado: se responde con claridad sin cambiar el paso de la conversación.
+     */
+    protected function replyToNonTextMessage(ConversationState $state, WhatsappMessage $inboundMessage): ?string
+    {
+        $type = $inboundMessage->message_type;
+
+        if (in_array($type, ['text', 'interactive', 'button'], true)) {
+            return null;
+        }
+
+        $expectingProof = in_array($state->status, ['purchase_payment_instructions', 'purchase_rejected', 'purchase_under_review'], true);
+
+        if ($expectingProof && PaymentFlow::isProofMedia($inboundMessage)) {
+            return null;
+        }
+
+        $hint = 'Escríbeme lo que necesitas, escribe MENU para ver las opciones o ASESOR para hablar con una persona.';
+
+        if ($expectingProof) {
+            return match ($type) {
+                'document' => 'Recibimos tu archivo, pero solo podemos tomar comprobantes en foto o PDF. Envía una foto clara o el PDF del comprobante.',
+                default => 'Para continuar necesitamos el comprobante de pago en foto o PDF. Envíalo por este chat cuando lo tengas.',
+            };
+        }
+
+        return match ($type) {
+            'image', 'document' => 'Recibimos tu archivo, pero ahora mismo no estamos esperando un comprobante de pago. '.$hint,
+            'audio' => 'Recibimos tu audio, pero por ahora solo puedo leer mensajes de texto. '.$hint,
+            'video' => 'Recibimos tu video, pero por ahora solo puedo leer mensajes de texto. '.$hint,
+            'sticker' => '😊 '.$hint,
+            'location', 'contacts' => 'Recibimos tu mensaje, pero por ahora solo puedo leer texto. '.$hint,
+            default => 'No pude leer ese tipo de mensaje. '.$hint,
+        };
+    }
+
+    /**
+     * Submenú de ayuda: sus números (1 a 4) no son los del menú principal.
+     * Tras responder, se vuelve al menú principal.
+     */
+    protected function handleHelpMenu(Customer $customer, ConversationState $state, string $text, string $rawText): WhatsAppReply|string
+    {
+        if (! in_array($text, ['1', '2', '3', '4'], true)) {
+            return WhatsAppReply::prefixed('No reconocí esa opción.'.PHP_EOL.PHP_EOL, $this->botMessages->renderHelp());
+        }
+
+        $this->botRaffles->resetToMainMenu($state);
+
+        return match ($text) {
+            '1' => $this->botMessages->renderConditions(),
+            '2' => $this->botMessages->renderPaymentMethods(),
+            '3' => $this->botMessages->renderMyNumbers($customer),
+            '4' => (function () use ($state, $rawText): WhatsAppReply|string {
+                $this->humanHandoffAction->request($state->fresh(), 'Ayuda: opción 4 '.mb_substr($rawText, 0, 100));
+
+                return $this->resolvePublishedContentAction->byKey(
+                    'system.handoff.requested',
+                    [],
+                    'Listo, un asesor te atenderá por este chat lo antes posible.'.PHP_EOL.PHP_EOL
+                    .'Mientras tanto el asistente automático queda en pausa. Si prefieres volver a las opciones automáticas, escribe MENU.',
+                );
+            })(),
         };
     }
 
@@ -507,8 +602,8 @@ class ProcessIncomingWhatsappMessageAction
         $idleMinutes = (int) config('rifax.handoff.idle_release_minutes', 720);
         $isIdle = $idleMinutes > 0 && $lastHumanActivity !== null && $lastHumanActivity->lt(now()->subMinutes($idleMinutes));
 
-        // Mientras nadie lo ha tomado, el cliente puede volver al bot con MENU.
-        $customerCancelled = $state->handoff_status === ConversationState::HANDOFF_REQUESTED && $this->botKeywords->isMenuCommand($normText);
+        // El cliente siempre puede volver al bot con MENU (esté o no tomado el chat).
+        $customerCancelled = $this->botKeywords->isMenuCommand($normText);
 
         if ($isIdle || $customerCancelled) {
             $state->forceFill([
@@ -522,12 +617,25 @@ class ProcessIncomingWhatsappMessageAction
             return null;
         }
 
+        // Mientras nadie ha tomado el chat, se le confirma al cliente que debe
+        // esperar (como máximo una vez cada 30 minutos para no saturarlo).
+        $metadata = $state->metadata_json ?? [];
+        $lastNotice = isset($metadata['handoff_wait_notice_at']) ? \Illuminate\Support\Carbon::parse($metadata['handoff_wait_notice_at']) : null;
+        $sendWaitNotice = $state->handoff_status === ConversationState::HANDOFF_REQUESTED
+            && ($lastNotice === null || $lastNotice->lt(now()->subMinutes(30)));
+
+        if ($sendWaitNotice) {
+            $metadata['handoff_wait_notice_at'] = now()->toIso8601String();
+        }
+
         $state->forceFill([
             'last_inbound_message_id' => $inboundMessage->id,
             'last_user_message_at' => now(),
+            'metadata_json' => $metadata,
         ])->save();
 
         return [
+            'wait_notice' => $sendWaitNotice,
             'customer_id' => $customer->id,
             'conversation_status' => $state->status,
             'handoff_status' => $state->handoff_status,

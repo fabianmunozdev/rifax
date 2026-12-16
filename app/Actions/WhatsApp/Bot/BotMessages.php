@@ -18,19 +18,27 @@ use Illuminate\Support\Str;
  */
 class BotMessages
 {
+    /** Si el menú principal debe abrir con el saludo (solo al inicio de una conversación). */
+    protected bool $greet = true;
+
     public function __construct(
         protected BotRaffles $botRaffles,
         protected ResolvePublishedContentAction $resolvePublishedContentAction,
     ) {}
 
+    public function setGreeting(bool $greet): void
+    {
+        $this->greet = $greet;
+    }
+
     public function renderPrivacyConsentPrompt(): WhatsAppReply|string
     {
         $body = 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación.'.PHP_EOL.PHP_EOL
             .'Puedes leer nuestra política de tratamiento de datos aquí: '.url('/'.\App\Models\LegalPage::PRIVACY).PHP_EOL.PHP_EOL
-            .'Responde ACEPTAR o NO ACEPTAR, o usa los botones de abajo.';
+            .'Responde ACEPTO o NO ACEPTO, o usa los botones de abajo.';
 
         return WhatsAppReply::make($body, [
-            ['id' => 'privacy_accept', 'title' => 'Aceptar'],
+            ['id' => 'privacy_accept', 'title' => 'Acepto'],
             ['id' => 'privacy_reject', 'title' => 'No acepto'],
         ]);
     }
@@ -61,14 +69,16 @@ class BotMessages
 
     public function renderMainMenu(): WhatsAppReply|string
     {
-        $welcome = $this->resolvePublishedContentAction->byKey(
-            'system.menu.welcome',
-            [],
-            'Hola, soy el asistente de Rifax. Responde con la opción que necesitas o usa los botones de abajo.',
-        );
+        $welcome = $this->greet
+            ? $this->resolvePublishedContentAction->byKey(
+                'system.menu.welcome',
+                [],
+                'Hola, soy el asistente de '.config('app.name').'. Responde con la opción que necesitas o usa los botones de abajo.',
+            ).PHP_EOL.PHP_EOL
+            : '';
 
-        $body = $welcome.PHP_EOL.PHP_EOL
-            .'Estas son tus opciones:'.PHP_EOL
+        $body = $welcome
+            .($this->greet ? 'Estas son tus opciones:' : '¿En qué más te puedo ayudar?').PHP_EOL
             .'1. Comprar'.PHP_EOL
             .'2. Números disponibles'.PHP_EOL
             .'3. Mis números'.PHP_EOL
@@ -330,7 +340,7 @@ class BotMessages
             $raffle = $raffles->first();
             $availableCount = $raffle?->numbers()->where('status', 'available')->count();
 
-            return "La rifa {$raffle->title} tiene {$availableCount} número(s) disponibles.".PHP_EOL.PHP_EOL.'Si deseas comprar, responde 1.';
+            return "La rifa {$raffle->title} tiene {$availableCount} número(s) disponibles.".PHP_EOL.PHP_EOL.'Si deseas comprar, escribe COMPRAR. Para ver todas las opciones, escribe MENU.';
         }
 
         $summary = $raffles
@@ -343,26 +353,43 @@ class BotMessages
 
         return 'Estas son las rifas activas y su disponibilidad actual:'.PHP_EOL
             .$summary.PHP_EOL.PHP_EOL
-            .'Si deseas comprar, responde 1.';
+            .'Si deseas comprar, escribe COMPRAR. Para ver todas las opciones, escribe MENU.';
     }
 
     public function renderMyNumbers(Customer $customer): WhatsAppReply|string
     {
         $summary = $customer->purchases()
-            ->with('numbers')
+            ->with(['numbers', 'raffle'])
+            ->whereNotIn('status', ['expired', 'cancelled'])
             ->latest()
             ->take(5)
             ->get()
             ->map(function (Purchase $purchase): string {
-                $numbers = $purchase->numbers->pluck('number')->implode(', ');
+                $numbers = $purchase->numbers->pluck('number')->implode(', ') ?: '-';
+                $title = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'Rifa';
 
-                return "- Compra {$purchase->id}: {$purchase->status} | Números: {$numbers}";
+                return "• {$title}".PHP_EOL
+                    ."  Números: {$numbers}".PHP_EOL
+                    .'  Estado: '.self::purchaseStatusText($purchase->status);
             })
-            ->implode(PHP_EOL);
+            ->implode(PHP_EOL.PHP_EOL);
 
         return $summary !== ''
-            ? 'Estas son tus compras registradas:'.PHP_EOL.$summary
-            : 'Aún no tienes compras registradas.';
+            ? 'Estas son tus compras:'.PHP_EOL.PHP_EOL.$summary.PHP_EOL.PHP_EOL.'Escribe MENU para ver las opciones.'
+            : 'Aún no tienes compras registradas. Si deseas participar, escribe COMPRAR.';
+    }
+
+    public static function purchaseStatusText(?string $status): string
+    {
+        return match ($status) {
+            'paid' => 'pago aprobado ✅',
+            'payment_submitted' => 'comprobante en revisión',
+            'reserved' => 'reservado, pendiente de pago',
+            'rejected' => 'pago rechazado, envía un nuevo comprobante',
+            'expired' => 'reserva vencida',
+            'cancelled' => 'cancelada',
+            default => 'en proceso',
+        };
     }
 
     public function renderStatistics(): WhatsAppReply|string
@@ -417,14 +444,19 @@ class BotMessages
 
     public function renderHelp(): WhatsAppReply|string
     {
-        return $this->resolvePublishedContentAction->byIntent(
-            'help_support',
-            [],
+        // Texto fijo: sus números deben coincidir con el estado 'info_help'.
+        return WhatsAppReply::make(
             'Puedo ayudarte con:'.PHP_EOL
             .'1. Condiciones de la rifa'.PHP_EOL
             .'2. Métodos de pago'.PHP_EOL
-            .'3. Estado de tu compra'.PHP_EOL
-            .'4. Hablar con una persona: escribe ASESOR',
+            .'3. Estado de mis compras'.PHP_EOL
+            .'4. Hablar con un asesor'.PHP_EOL.PHP_EOL
+            .'Responde con el número de la opción o escribe MENU para volver.',
+            [
+                ['id' => 'help_2', 'title' => 'Métodos de pago'],
+                ['id' => 'help_3', 'title' => 'Mis compras'],
+                ['id' => 'help_4', 'title' => 'Hablar con asesor'],
+            ],
         );
     }
 
@@ -481,7 +513,10 @@ class BotMessages
 
         if ($lotteryText !== '') {
             $segments = [];
-            $headline = trim($lotteryText.' '.$lotteryName);
+            // Evita "Lotería de Medellín Lotería de Medellín" cuando el texto ya trae el nombre.
+            $headline = $lotteryName !== '' && ! Str::contains(Str::lower($lotteryText), Str::lower($lotteryName))
+                ? trim($lotteryText.' '.$lotteryName)
+                : $lotteryText;
 
             if ($headline !== '') {
                 $segments[] = $headline;
