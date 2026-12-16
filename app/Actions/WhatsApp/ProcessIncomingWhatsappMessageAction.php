@@ -12,6 +12,7 @@ use App\Actions\WhatsApp\Bot\MainMenuFlow;
 use App\Actions\WhatsApp\Bot\OnboardingFlow;
 use App\Actions\WhatsApp\Bot\PaymentFlow;
 use App\Actions\WhatsApp\Bot\PurchaseFlow;
+use App\Jobs\StoreInboundWhatsappMediaJob;
 use App\Models\ConversationState;
 use App\Models\Customer;
 use App\Models\Purchase;
@@ -341,16 +342,22 @@ class ProcessIncomingWhatsappMessageAction
             }
         }
 
+        $inbound = WhatsappMessage::query()->create([
+            'customer_id' => $customer->id,
+            'direction' => 'inbound',
+            'message_type' => $normalizedMessage['type'],
+            'provider_message_id' => $providerMessageId,
+            'body_text' => $normalizedMessage['body_text'],
+            'payload_json' => $message,
+            'provider_created_at' => now(),
+        ]);
+
+        if (in_array($inbound->message_type, StoreInboundWhatsappMediaJob::MEDIA_TYPES, true)) {
+            StoreInboundWhatsappMediaJob::dispatch($inbound->id);
+        }
+
         return [
-            'message' => WhatsappMessage::query()->create([
-                'customer_id' => $customer->id,
-                'direction' => 'inbound',
-                'message_type' => $normalizedMessage['type'],
-                'provider_message_id' => $providerMessageId,
-                'body_text' => $normalizedMessage['body_text'],
-                'payload_json' => $message,
-                'provider_created_at' => now(),
-            ]),
+            'message' => $inbound,
             'duplicate_reply' => null,
         ];
     }
@@ -434,7 +441,7 @@ class ProcessIncomingWhatsappMessageAction
             'purchase_under_review' => $this->paymentFlow->handlePurchaseUnderReview($customer, $state, $inboundMessage, $normText),
             'purchase_paid' => 'Tu compra ya fue aprobada. Muy pronto podrás consultar tu boleto desde este chat.',
             'purchase_expired' => $this->purchaseFlow->handleExpiredState($customer, $state, $text),
-            'onboarding_privacy_consent' => $this->onboardingFlow->handleOnboardingPrivacyConsent($customer, $state, $text),
+            'onboarding_privacy_consent' => $this->onboardingFlow->handleOnboardingPrivacyConsent($customer, $state, $text, $inboundMessage),
             'onboarding_collect_name' => ($this->onboardingFlow->handleOnboardingCollectName($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),
             'onboarding_collect_document' => ($this->onboardingFlow->handleOnboardingCollectDocument($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),
             default => $this->botMessages->renderMainMenu(),

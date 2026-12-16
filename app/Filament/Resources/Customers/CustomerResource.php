@@ -12,9 +12,11 @@ use App\Filament\Resources\WhatsappMessages\WhatsappMessageResource;
 use App\Filament\Support\PanelAccess;
 use App\Filament\Support\OperationsUi;
 use App\Models\Customer;
+use App\Models\PrivacyConsent;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -124,6 +126,70 @@ class CustomerResource extends BaseResource
                                 ->implode(' | '))
                             ->placeholder('-')
                             ->columnSpanFull(),
+                    ]),
+                Section::make('Autorización de tratamiento de datos')
+                    ->description('Evidencia de cada respuesta del cliente. Estos registros no se pueden editar ni borrar.')
+                    ->collapsible()
+                    ->schema([
+                        TextEntry::make('accepted_privacy_at')
+                            ->label('Aceptó el')
+                            ->dateTime('d/m/Y h:i:s a')
+                            ->placeholder('No ha aceptado'),
+                        RepeatableEntry::make('privacyConsents')
+                            ->label('Historial')
+                            ->placeholder('Sin registros. Los clientes que aceptaron antes de este cambio solo tienen la fecha.')
+                            ->columns(3)
+                            ->schema([
+                                TextEntry::make('decision')
+                                    ->label('Respuesta')
+                                    ->badge()
+                                    ->formatStateUsing(fn (string $state): string => $state === PrivacyConsent::DECISION_ACCEPTED ? 'Aceptó' : 'No aceptó')
+                                    ->color(fn (string $state): string => $state === PrivacyConsent::DECISION_ACCEPTED ? 'success' : 'danger'),
+                                TextEntry::make('recorded_at')
+                                    ->label('Registrado (servidor)')
+                                    ->dateTime('d/m/Y h:i:s a'),
+                                TextEntry::make('provider_timestamp')
+                                    ->label('Hora del mensaje (WhatsApp)')
+                                    ->dateTime('d/m/Y h:i:s a')
+                                    ->placeholder('-'),
+                                TextEntry::make('channel')
+                                    ->label('Canal')
+                                    ->formatStateUsing(fn (string $state): string => $state === 'whatsapp' ? 'WhatsApp' : ucfirst($state)),
+                                TextEntry::make('wa_phone')
+                                    ->label('Teléfono')
+                                    ->placeholder('Oculto (usa nombre de usuario)'),
+                                TextEntry::make('wa_user_id')
+                                    ->label('ID de WhatsApp (BSUID)')
+                                    ->placeholder('-')
+                                    ->copyable(),
+                                TextEntry::make('provider_message_id')
+                                    ->label('ID del mensaje (Meta)')
+                                    ->placeholder('-')
+                                    ->copyable()
+                                    ->columnSpan(2),
+                                TextEntry::make('signature_verified')
+                                    ->label('Firma de Meta')
+                                    ->formatStateUsing(fn (bool $state): string => $state ? 'Verificada' : 'No aplica'),
+                                TextEntry::make('response_text')
+                                    ->label('Lo que respondió')
+                                    ->placeholder('-'),
+                                TextEntry::make('policy_url')
+                                    ->label('Política vigente')
+                                    ->url(fn (?string $state): ?string => $state)
+                                    ->openUrlInNewTab()
+                                    ->placeholder('-'),
+                                TextEntry::make('policy_version')
+                                    ->label('Versión de la política (huella)')
+                                    ->formatStateUsing(fn (?string $state): ?string => $state ? substr($state, 0, 16).'…' : null)
+                                    ->placeholder('-'),
+                                TextEntry::make('ip_address')
+                                    ->label('IP')
+                                    ->placeholder('No aplica por WhatsApp'),
+                                TextEntry::make('prompt_text')
+                                    ->label('Texto que se le mostró')
+                                    ->placeholder('-')
+                                    ->columnSpanFull(),
+                            ]),
                     ]),
             ]);
     }

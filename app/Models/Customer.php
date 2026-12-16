@@ -80,6 +80,11 @@ class Customer extends Model
         return '+'.$digits;
     }
 
+    public function privacyConsents(): HasMany
+    {
+        return $this->hasMany(PrivacyConsent::class)->latest('recorded_at');
+    }
+
     public function conversationStates(): HasMany
     {
         return $this->hasMany(ConversationState::class);

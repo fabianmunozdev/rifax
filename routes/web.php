@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\PaymentProofController;
+use App\Http\Controllers\Admin\WhatsappMediaController;
 use App\Http\Controllers\AdminLocaleController;
 use App\Http\Controllers\LegalPageController;
 use App\Models\LegalPage;
@@ -55,3 +56,7 @@ Route::middleware('auth')->post('/admin/preferences/locale', AdminLocaleControll
 // Comprobantes de pago: privados, solo para usuarios del panel con permiso de ver pagos.
 Route::get('/admin/comprobantes/{paymentProof}', [PaymentProofController::class, 'show'])
     ->name('admin.payment-proofs.show');
+
+// Fotos, audios y documentos que envían los clientes por WhatsApp: privados, para el chat del panel.
+Route::get('/admin/whatsapp-media/{whatsappMessage}', [WhatsappMediaController::class, 'show'])
+    ->name('admin.whatsapp-media.show');

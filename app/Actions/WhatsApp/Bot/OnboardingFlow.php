@@ -2,6 +2,9 @@
 
 namespace App\Actions\WhatsApp\Bot;
 
+use App\Actions\Privacy\RecordPrivacyConsentAction;
+use App\Models\PrivacyConsent;
+use App\Models\WhatsappMessage;
 use App\Models\ConversationState;
 use App\Models\Customer;
 use App\Support\WhatsAppReply;
@@ -60,9 +63,11 @@ class OnboardingFlow
         return null;
     }
 
-    public function handleOnboardingPrivacyConsent(Customer $customer, ConversationState $state, string $text): WhatsAppReply|string
+    public function handleOnboardingPrivacyConsent(Customer $customer, ConversationState $state, string $text, ?WhatsappMessage $inbound = null): WhatsAppReply|string
     {
         if (in_array($text, ['1', 'ACEPTO', 'ACEPTAR', 'SI ACEPTO', 'SÍ ACEPTO'], true)) {
+            $this->recordConsent($customer, $state, PrivacyConsent::DECISION_ACCEPTED, $inbound);
+
             $customer->forceFill([
                 'accepted_privacy_at' => now(),
             ])->save();
@@ -75,12 +80,28 @@ class OnboardingFlow
         }
 
         if (in_array($text, ['2', 'NO ACEPTO', 'NO', 'RECHAZO'], true)) {
+            $this->recordConsent($customer, $state, PrivacyConsent::DECISION_REJECTED, $inbound);
             $this->botRaffles->resetToMainMenu($state);
 
             return WhatsAppReply::prefixed('Entendido. No continuaremos con la compra sin tu autorización.'.PHP_EOL.PHP_EOL, $this->botMessages->renderMainMenu());
         }
 
         return $this->botMessages->renderPrivacyConsentPrompt();
+    }
+
+    /**
+     * Evidencia: guarda el texto exacto que se le mostró (el último mensaje del bot) y su respuesta.
+     */
+    protected function recordConsent(Customer $customer, ConversationState $state, string $decision, ?WhatsappMessage $inbound): void
+    {
+        $prompt = WhatsappMessage::query()
+            ->where('customer_id', $customer->id)
+            ->where('direction', 'outbound')
+            ->when($inbound !== null, fn ($query) => $query->where('id', '<', $inbound->id))
+            ->latest('id')
+            ->value('body_text');
+
+        app(RecordPrivacyConsentAction::class)->execute($customer, $decision, $inbound, $prompt);
     }
 
     public function handleOnboardingCollectName(Customer $customer, ConversationState $state, string $rawText): WhatsAppReply|string|null
