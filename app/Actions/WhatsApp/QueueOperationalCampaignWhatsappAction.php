@@ -61,7 +61,7 @@ class QueueOperationalCampaignWhatsappAction
                     'code' => (string) Arr::get(
                         $contentEntry->variables_json,
                         'language',
-                        $templateDefaults['language'] ?? config('services.whatsapp.default_template_language', 'es_CO'),
+                        $templateDefaults['language'] ?? config('services.whatsapp.default_template_language', 'es'),
                     ),
                 ],
                 'components' => [[

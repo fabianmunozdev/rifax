@@ -52,7 +52,7 @@ return [
         'timeout_seconds' => (int) env('WHATSAPP_TIMEOUT_SECONDS', 10),
         'retry_attempts' => (int) env('WHATSAPP_RETRY_ATTEMPTS', 3),
         'retry_backoff_seconds' => (int) env('WHATSAPP_RETRY_BACKOFF_SECONDS', 60),
-        'default_template_language' => env('WHATSAPP_DEFAULT_TEMPLATE_LANGUAGE', 'es_CO'),
+        'default_template_language' => env('WHATSAPP_DEFAULT_TEMPLATE_LANGUAGE', 'es'),
     ],
 
     'twilio' => [

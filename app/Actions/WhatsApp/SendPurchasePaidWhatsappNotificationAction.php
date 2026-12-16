@@ -58,7 +58,7 @@ class SendPurchasePaidWhatsappNotificationAction
                         'code' => (string) Arr::get(
                             $contentEntry->variables_json,
                             'language',
-                            config('services.whatsapp.default_template_language', 'es_CO'),
+                            config('services.whatsapp.default_template_language', 'es'),
                         ),
                     ],
                     'components' => [[
