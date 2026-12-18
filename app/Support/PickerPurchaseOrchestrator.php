@@ -2,11 +2,16 @@
 
 namespace App\Support;
 
+use App\Actions\Purchases\ReserveNumbersAction;
+use App\Actions\WhatsApp\Bot\BotMessages;
+use App\Actions\WhatsApp\DispatchOutboundWhatsappMessageAction;
 use App\Models\ConversationState;
 use App\Models\Customer;
+use App\Models\PaymentMethod;
 use App\Models\Purchase;
 use App\Models\Raffle;
 use App\Models\RafflePickerIntent;
+use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 
 final class PickerPurchaseOrchestrator
@@ -71,7 +76,7 @@ final class PickerPurchaseOrchestrator
         }
 
         try {
-            $purchase = app(\App\Actions\Purchases\ReserveNumbersAction::class)->execute(
+            $purchase = app(ReserveNumbersAction::class)->execute(
                 $customer,
                 $raffle,
                 $numbers,
@@ -132,7 +137,7 @@ final class PickerPurchaseOrchestrator
         }
 
         return [
-            'redirect_url' => \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'redirect_url' => URL::temporarySignedRoute(
                 'raffles.number-picker.confirmed',
                 now()->addMinutes(60),
                 array_merge(['raffle' => $raffle->slug], $params)
@@ -158,7 +163,7 @@ final class PickerPurchaseOrchestrator
     public static function renderOnboardingPrompt(string $status): string
     {
         return match ($status) {
-            'onboarding_privacy_consent' => 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación. Puedes leer nuestra política de tratamiento de datos aquí: '.url('/'.\App\Models\LegalPage::PRIVACY).' Responde ACEPTO o NO ACEPTO por este mismo chat de WhatsApp.',
+            'onboarding_privacy_consent' => 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación. '.BotMessages::PRIVACY_POLICY_NOTICE.' Responde ACEPTO o NO ACEPTO por este mismo chat de WhatsApp.',
             'onboarding_collect_name' => 'Para continuar con tu compra, por favor responde con tu nombre completo en este chat de WhatsApp.',
             'onboarding_collect_document' => 'Ahora responde con tu número de cédula (solo números) en este chat de WhatsApp.',
             default => '',
@@ -193,7 +198,7 @@ final class PickerPurchaseOrchestrator
                     'source' => 'picker_confirm_api',
                 ],
             ]);
-            $result = app(\App\Actions\WhatsApp\DispatchOutboundWhatsappMessageAction::class)->execute($customer, $message, true);
+            $result = app(DispatchOutboundWhatsappMessageAction::class)->execute($customer, $message, true);
 
             return [
                 'sent' => $result->status === 'sent',
@@ -224,7 +229,7 @@ final class PickerPurchaseOrchestrator
                 'body_text' => $body,
                 'payload_json' => ['source' => 'picker_confirm_api'],
             ]);
-            $result = app(\App\Actions\WhatsApp\DispatchOutboundWhatsappMessageAction::class)->execute($customer, $message, true);
+            $result = app(DispatchOutboundWhatsappMessageAction::class)->execute($customer, $message, true);
 
             return [
                 'sent' => $result->status === 'sent',
@@ -242,9 +247,6 @@ final class PickerPurchaseOrchestrator
         }
     }
 
-    /**
-     * @return string
-     */
     public static function renderReservationConfirmationBody(Purchase $purchase): string
     {
         $purchase->loadMissing(['numbers.raffleNumber', 'raffle']);
@@ -303,13 +305,13 @@ final class PickerPurchaseOrchestrator
             return $snapshot->implode(PHP_EOL.PHP_EOL);
         }
 
-        return \App\Models\PaymentMethod::query()
+        return PaymentMethod::query()
             ->where('status', 'active')
             ->where('is_visible', true)
             ->orderBy('sort_order')
             ->get()
             ->values()
-            ->map(fn (\App\Models\PaymentMethod $m, int $i): string => self::renderPaymentInstructionEntry([
+            ->map(fn (PaymentMethod $m, int $i): string => self::renderPaymentInstructionEntry([
                 'name' => $m->name,
                 'instructions' => $m->instructions,
                 'account_holder' => $m->account_holder,

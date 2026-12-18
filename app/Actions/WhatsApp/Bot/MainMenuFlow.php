@@ -109,7 +109,9 @@ class MainMenuFlow
 
         return match (true) {
             $this->botKeywords->containsAnyKeyword($norm, ['AYUDA']) => $this->openHelpMenu($state),
-            $this->botKeywords->containsAnyKeyword($norm, ['CONDICIONES']) => $this->botMessages->renderConditions(),
+            $this->botKeywords->containsAnyKeyword($norm, ['CONDICIONES', 'POLITICA', 'PRIVACIDAD']) => $state->status === 'onboarding_privacy_consent'
+                ? $this->botMessages->renderConditionsDuringConsent()
+                : $this->botMessages->renderConditions(),
             $this->botKeywords->containsAnyKeyword($norm, ['PAGOS', 'METODOS DE PAGO']) => $this->botMessages->renderPaymentMethods(),
             $this->botKeywords->containsAnyKeyword($norm, ['SORTEO']) => $this->botMessages->renderDrawDate($state),
             default => $this->botMessages->renderMainMenu(),

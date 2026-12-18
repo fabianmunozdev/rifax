@@ -166,7 +166,7 @@ class BotKeywords
             return false;
         }
 
-        return $this->containsAnyKeyword($normText, ['AYUDA', 'CONDICIONES', 'PAGOS', 'METODOS DE PAGO', 'SORTEO']);
+        return $this->containsAnyKeyword($normText, ['AYUDA', 'CONDICIONES', 'POLITICA', 'PRIVACIDAD', 'PAGOS', 'METODOS DE PAGO', 'SORTEO']);
     }
 
     public function isGreeting(string $normText): bool

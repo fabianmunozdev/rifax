@@ -5,6 +5,7 @@ namespace App\Actions\WhatsApp\Bot;
 use App\Actions\Content\ResolvePublishedContentAction;
 use App\Models\ConversationState;
 use App\Models\Customer;
+use App\Models\LegalPage;
 use App\Models\PaymentMethod;
 use App\Models\Purchase;
 use App\Models\Raffle;
@@ -18,6 +19,9 @@ use Illuminate\Support\Str;
  */
 class BotMessages
 {
+    /** La ley exige decir dónde consultar la política al pedir la autorización. */
+    public const PRIVACY_POLICY_NOTICE = 'Puedes consultar nuestra política de tratamiento de datos en el menú, opción 6 (Condiciones y privacidad).';
+
     /** Si el menú principal debe abrir con el saludo (solo al inicio de una conversación). */
     protected bool $greet = true;
 
@@ -34,7 +38,8 @@ class BotMessages
     public function renderPrivacyConsentPrompt(): WhatsAppReply|string
     {
         $body = 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación.'.PHP_EOL.PHP_EOL
-            .'Puedes leer nuestra política de tratamiento de datos aquí: '.url('/'.\App\Models\LegalPage::PRIVACY).PHP_EOL.PHP_EOL
+            // Sin enlace aquí para no sacar al cliente de la compra; la política se abre desde el menú.
+            .self::PRIVACY_POLICY_NOTICE.PHP_EOL.PHP_EOL
             .'Responde ACEPTO o NO ACEPTO, o usa los botones de abajo.';
 
         return WhatsAppReply::make($body, [
@@ -84,7 +89,7 @@ class BotMessages
             .'3. Mis números'.PHP_EOL
             .'4. Estadísticas'.PHP_EOL
             .'5. Próximas rifas'.PHP_EOL
-            .'6. Condiciones'.PHP_EOL
+            .'6. Condiciones y privacidad'.PHP_EOL
             .'7. Ayuda'.PHP_EOL.PHP_EOL
             .'Responde con el número de la opción o toca un botón.';
 
@@ -430,16 +435,41 @@ class BotMessages
 
     public function renderConditions(): WhatsAppReply|string
     {
-        return $this->resolvePublishedContentAction->byIntent(
+        return $this->conditionsText().PHP_EOL.PHP_EOL
+            .'Si deseas comprar, escribe COMPRAR. Si deseas volver al menú, escribe MENU.';
+    }
+
+    /**
+     * Si consulta las condiciones mientras se le pide la autorización, se le vuelve a
+     * preguntar en el mismo mensaje: sigue en la compra y la evidencia guarda el texto completo.
+     */
+    public function renderConditionsDuringConsent(): WhatsAppReply|string
+    {
+        return WhatsAppReply::prefixed($this->conditionsText().PHP_EOL.PHP_EOL, $this->renderPrivacyConsentPrompt());
+    }
+
+    protected function conditionsText(): string
+    {
+        $conditions = $this->resolvePublishedContentAction->byIntent(
             'terms_conditions',
             [],
             'Estas son las condiciones principales de la rifa:'.PHP_EOL
             .'- La compra se realiza por este chat.'.PHP_EOL
             .'- Los números se reservan por tiempo limitado.'.PHP_EOL
             .'- El pago se confirma manualmente.'.PHP_EOL
-            .'- El boleto se envía cuando el pago es aprobado.'.PHP_EOL.PHP_EOL
-            .'Si deseas comprar, responde 1. Si deseas volver al menú, escribe MENU.',
+            .'- El boleto se envía cuando el pago es aprobado.',
         );
+
+        $links = collect([
+            'Términos y condiciones' => LegalPage::TERMS,
+            'Política de tratamiento de datos' => LegalPage::PRIVACY,
+        ])
+            ->map(fn (string $slug): ?string => LegalPage::findPublished($slug)?->publicUrl())
+            ->filter()
+            ->map(fn (string $url, string $label): string => $label.': '.$url)
+            ->implode(PHP_EOL);
+
+        return $links === '' ? $conditions : $conditions.PHP_EOL.PHP_EOL.$links;
     }
 
     public function renderHelp(): WhatsAppReply|string
@@ -447,7 +477,7 @@ class BotMessages
         // Texto fijo: sus números deben coincidir con el estado 'info_help'.
         return WhatsAppReply::make(
             'Puedo ayudarte con:'.PHP_EOL
-            .'1. Condiciones de la rifa'.PHP_EOL
+            .'1. Condiciones y privacidad'.PHP_EOL
             .'2. Métodos de pago'.PHP_EOL
             .'3. Estado de mis compras'.PHP_EOL
             .'4. Hablar con un asesor'.PHP_EOL.PHP_EOL
