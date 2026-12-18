@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\PaymentProofController;
 use App\Http\Controllers\Admin\WhatsappMediaController;
 use App\Http\Controllers\AdminLocaleController;
+use App\Http\Controllers\BotFlowController;
 use App\Http\Controllers\LegalPageController;
 use App\Models\LegalPage;
 use App\Http\Controllers\PublicLandingController;
@@ -60,3 +61,14 @@ Route::get('/admin/comprobantes/{paymentProof}', [PaymentProofController::class,
 // Fotos, audios y documentos que envían los clientes por WhatsApp: privados, para el chat del panel.
 Route::get('/admin/whatsapp-media/{whatsappMessage}', [WhatsappMediaController::class, 'show'])
     ->name('admin.whatsapp-media.show');
+
+// Flujos del bot para revisar con el cliente: enlace firmado y con vencimiento, sin contraseña.
+Route::middleware(['signed', 'throttle:120,1'])->prefix('flujos-del-bot')->name('bot-flows.')->group(function (): void {
+    Route::get('/', [BotFlowController::class, 'show'])->name('show');
+    Route::post('/guardar', [BotFlowController::class, 'save'])->name('save');
+    Route::post('/enviar', [BotFlowController::class, 'submit'])->name('submit');
+    Route::post('/reiniciar', [BotFlowController::class, 'reset'])->name('reset');
+});
+Route::get('/admin/flujos-del-bot/{board}', [BotFlowController::class, 'review'])
+    ->whereNumber('board')
+    ->name('bot-flows.review');

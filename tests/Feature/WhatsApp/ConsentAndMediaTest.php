@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\WhatsApp;
 
-use App\Jobs\StoreInboundWhatsappMediaJob;
 use App\Livewire\ConversationChat;
 use App\Models\ConversationState;
 use App\Models\Customer;
@@ -11,6 +10,7 @@ use App\Models\Raffle;
 use App\Models\RaffleNumber;
 use App\Models\User;
 use App\Models\WhatsappMessage;
+use App\Services\WhatsApp\WhatsappProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -31,7 +31,7 @@ class ConsentAndMediaTest extends TestCase
         config()->set('services.whatsapp.access_token', 'test-token');
         config()->set('services.whatsapp.api_base_url', 'https://graph.facebook.com');
         config()->set('services.whatsapp.graph_version', 'v23.0');
-        $this->app->forgetInstance(\App\Services\WhatsApp\WhatsappProvider::class);
+        $this->app->forgetInstance(WhatsappProvider::class);
     }
 
     public function test_accepting_privacy_stores_full_evidence(): void
@@ -58,7 +58,9 @@ class ConsentAndMediaTest extends TestCase
         $this->assertSame(1797400000, $consent->provider_timestamp->timestamp);
         $this->assertTrue($consent->signature_verified);
         $this->assertStringContainsString('tratamiento de datos', (string) $consent->prompt_text);
-        $this->assertStringContainsString('/politica-de-privacidad', (string) $consent->prompt_text);
+        // El enlace va en el menú, no aquí; pero se indica dónde consultar la política.
+        $this->assertStringNotContainsString('http', (string) $consent->prompt_text);
+        $this->assertStringContainsString('en el menú, opción 6', (string) $consent->prompt_text);
         $this->assertStringEndsWith('/politica-de-privacidad', (string) $consent->policy_url);
         $this->assertNotNull($customer->accepted_privacy_at);
     }

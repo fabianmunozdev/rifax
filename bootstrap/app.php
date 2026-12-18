@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->validateCsrfTokens(except: [
             'raffles/*/number-picker/confirm',
+            // La firma del enlace autoriza, no la sesión: la página puede quedar abierta horas.
+            'flujos-del-bot/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

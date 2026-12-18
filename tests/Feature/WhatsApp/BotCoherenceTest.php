@@ -5,9 +5,11 @@ namespace Tests\Feature\WhatsApp;
 use App\Actions\WhatsApp\Bot\BotMessages;
 use App\Models\ConversationState;
 use App\Models\Customer;
+use App\Models\LegalPage;
 use App\Models\Purchase;
 use App\Models\Raffle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -197,7 +199,7 @@ class BotCoherenceTest extends TestCase
     /**
      * @param  array<string, mixed>  $message
      */
-    protected function send(array $message, string $profileName = 'Ana'): \Illuminate\Testing\TestResponse
+    protected function send(array $message, string $profileName = 'Ana'): TestResponse
     {
         return $this->postSignedWhatsappWebhook([
             'entry' => [[
@@ -228,5 +230,41 @@ class BotCoherenceTest extends TestCase
             ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_document');
 
         $this->assertNotNull($customer->fresh()->name_confirmed_at);
+    }
+
+    public function test_menu_option_six_shows_the_policy_links(): void
+    {
+        $this->publishLegalPages();
+        $this->stateFor($this->customer());
+
+        $menu = $this->send(['type' => 'text', 'text' => ['body' => 'menu']])->json('responses.0.reply');
+        $this->assertStringContainsString('6. Condiciones y privacidad', $menu);
+
+        $reply = $this->send(['type' => 'text', 'text' => ['body' => '6']])->json('responses.0.reply');
+        $this->assertStringContainsString('/politica-de-privacidad', $reply);
+        $this->assertStringContainsString('/terminos-y-condiciones', $reply);
+    }
+
+    public function test_asking_for_the_policy_during_consent_keeps_the_customer_in_the_purchase(): void
+    {
+        $this->publishLegalPages();
+        $customer = $this->customer(['accepted_privacy_at' => null]);
+        $state = $this->stateFor($customer, ['status' => 'onboarding_privacy_consent']);
+
+        $reply = $this->send(['type' => 'text', 'text' => ['body' => 'política']])->json('responses.0.reply');
+
+        $this->assertStringContainsString('/politica-de-privacidad', $reply);
+        $this->assertStringContainsString('Responde ACEPTO o NO ACEPTO', $reply);
+        $this->assertSame('onboarding_privacy_consent', $state->fresh()->status);
+
+        $this->send(['type' => 'text', 'text' => ['body' => 'ACEPTO']])->assertOk();
+        $this->assertNotNull($customer->fresh()->accepted_privacy_at);
+    }
+
+    protected function publishLegalPages(): void
+    {
+        foreach ([LegalPage::TERMS, LegalPage::PRIVACY] as $slug) {
+            LegalPage::query()->updateOrCreate(['slug' => $slug], ['title' => $slug, 'body' => '<p>Texto</p>', 'is_published' => true, 'published_at' => now()]);
+        }
     }
 }
