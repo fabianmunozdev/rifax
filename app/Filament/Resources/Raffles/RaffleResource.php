@@ -470,7 +470,7 @@ class RaffleResource extends BaseResource
         return Action::make('provision_numbers')
             ->label(__('admin.resources.raffles.actions.generate_full_catalog'))
             ->icon(Heroicon::OutlinedQueueList)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesManage))
             ->hidden(fn (Raffle $record): bool => $record->numbers()->count() >= $record->expectedNumberCatalogCount())
             ->disabled(fn (Raffle $record): bool => ! static::canProvisionNumberCatalog($record))
@@ -507,7 +507,7 @@ class RaffleResource extends BaseResource
         return Action::make('publish_result')
             ->label(__('admin.resources.raffles.actions.publish_result'))
             ->icon(Heroicon::OutlinedTrophy)
-            ->color('success')
+            ->color('primary')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesManage))
             ->disabled(fn (Raffle $record): bool => $record->status !== 'published'
                 || $record->result_published_at !== null
@@ -548,7 +548,7 @@ class RaffleResource extends BaseResource
         return Action::make('send_draw_reminder')
             ->label(__('admin.resources.raffles.actions.send_draw_reminder'))
             ->icon(Heroicon::OutlinedBellAlert)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allowsAny([
                 PanelPermission::RafflesManage,
                 PanelPermission::WhatsappMessagesManage,
@@ -586,7 +586,7 @@ class RaffleResource extends BaseResource
         return Action::make('send_upcoming_raffle_announcement')
             ->label(__('admin.resources.raffles.actions.announce_upcoming_raffle'))
             ->icon(Heroicon::OutlinedMegaphone)
-            ->color('success')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allowsAny([
                 PanelPermission::RafflesManage,
                 PanelPermission::WhatsappMessagesManage,

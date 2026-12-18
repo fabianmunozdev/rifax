@@ -584,7 +584,7 @@ class TicketResource extends BaseResource
         return Action::make('resend_whatsapp')
             ->label(__('admin.resources.tickets.actions.resend_whatsapp'))
             ->icon(Heroicon::OutlinedPaperAirplane)
-            ->color(Color::Amber)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::TicketsManage))
             ->disabled(fn (Ticket $record): bool => $record->purchase?->status !== 'paid')
             ->requiresConfirmation()
@@ -618,7 +618,7 @@ class TicketResource extends BaseResource
         return Action::make('retry_failed_delivery')
             ->label(__('admin.resources.tickets.actions.retry_failed_delivery'))
             ->icon(Heroicon::OutlinedArrowPath)
-            ->color('danger')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::TicketsManage))
             ->disabled(fn (Ticket $record): bool => ! in_array('failed', [
                 $record->last_whatsapp_message_status,
@@ -654,7 +654,7 @@ class TicketResource extends BaseResource
         return Action::make('open_purchase')
             ->label(__('admin.resources.tickets.actions.open_purchase'))
             ->icon(Heroicon::OutlinedShoppingCart)
-            ->color(Color::Amber)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::PurchasesView))
             ->disabled(fn (Ticket $record): bool => $record->purchase === null)
             ->url(
@@ -670,7 +670,7 @@ class TicketResource extends BaseResource
         return Action::make('open_raffle')
             ->label(__('admin.resources.tickets.actions.open_raffle'))
             ->icon(Heroicon::OutlinedGiftTop)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesView))
             ->disabled(fn (Ticket $record): bool => $record->purchase?->raffle === null)
             ->url(
@@ -686,7 +686,7 @@ class TicketResource extends BaseResource
         return Action::make('open_last_whatsapp')
             ->label(__('admin.resources.tickets.actions.open_whatsapp_message'))
             ->icon(Heroicon::OutlinedPaperAirplane)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::WhatsappMessagesView))
             ->disabled(fn (Ticket $record): bool => blank($record->last_whatsapp_message_id))
             ->url(
@@ -702,7 +702,7 @@ class TicketResource extends BaseResource
         return Action::make('regenerate_assets')
             ->label(__('admin.resources.tickets.actions.regenerate_assets'))
             ->icon(Heroicon::OutlinedArrowPath)
-            ->color(Color::Slate)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::TicketsManage))
             ->disabled(fn (Ticket $record): bool => $record->purchase?->status !== 'paid')
             ->requiresConfirmation()

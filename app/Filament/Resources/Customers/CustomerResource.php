@@ -293,7 +293,7 @@ class CustomerResource extends BaseResource
         return Action::make('open_conversation')
             ->label(__('admin.resources.customers.actions.open_conversation'))
             ->icon(Heroicon::OutlinedChatBubbleLeftRight)
-            ->color(Color::Blue)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::ConversationsView))
             ->disabled(fn (Customer $record): bool => $record->currentConversationState === null)
             ->url(
@@ -309,7 +309,7 @@ class CustomerResource extends BaseResource
         return Action::make('open_purchases')
             ->label(__('admin.resources.customers.actions.open_purchases'))
             ->icon(Heroicon::OutlinedShoppingCart)
-            ->color(Color::Amber)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::PurchasesView))
             ->url(
                 fn (Customer $record): string => PurchaseResource::getUrl('index', [
@@ -324,7 +324,7 @@ class CustomerResource extends BaseResource
         return Action::make('open_whatsapp_messages')
             ->label(__('admin.resources.customers.actions.open_whatsapp_messages'))
             ->icon(Heroicon::OutlinedPaperAirplane)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::WhatsappMessagesView))
             ->url(
                 fn (Customer $record): string => WhatsappMessageResource::getUrl('index', [

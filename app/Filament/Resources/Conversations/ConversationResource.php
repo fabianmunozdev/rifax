@@ -8,6 +8,7 @@ use App\Actions\Conversations\HumanHandoffAction;
 use App\Actions\Conversations\SoftResetConversationAction;
 use App\Enums\PanelPermission;
 use App\Filament\Resources\BaseResource;
+use App\Filament\Resources\Conversations\Pages\ConversationInbox;
 use App\Filament\Resources\Conversations\Pages\ListConversations;
 use App\Filament\Resources\Conversations\Pages\ViewConversation;
 use App\Filament\Resources\Customers\CustomerResource;
@@ -348,7 +349,8 @@ class ConversationResource extends BaseResource
     public static function getPages(): array
     {
         return [
-            'index' => ListConversations::route('/'),
+            'index' => ConversationInbox::route('/'),
+            'list' => ListConversations::route('/lista'),
             'view' => ViewConversation::route('/{record}'),
         ];
     }
@@ -402,7 +404,7 @@ class ConversationResource extends BaseResource
         return Action::make('take_conversation')
             ->label(__('admin.resources.conversations.actions.take'))
             ->icon(Heroicon::OutlinedHandRaised)
-            ->color('success')
+            ->color('primary')
             ->visible(fn (ConversationState $record): bool => PanelAccess::allows(PanelPermission::ConversationsManage)
                 && $record->assigned_user_id !== PanelAccess::user()?->id)
             ->requiresConfirmation()
@@ -426,7 +428,7 @@ class ConversationResource extends BaseResource
         return Action::make('assign_conversation')
             ->label(__('admin.resources.conversations.actions.assign'))
             ->icon(Heroicon::OutlinedArrowsRightLeft)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::ConversationsManage))
             ->schema([
                 Select::make('agent_id')
@@ -507,7 +509,7 @@ class ConversationResource extends BaseResource
         return Action::make('open_customer')
             ->label(__('admin.resources.conversations.actions.open_customer'))
             ->icon(Heroicon::OutlinedUsers)
-            ->color('success')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::CustomersView))
             ->disabled(fn (ConversationState $record): bool => $record->customer === null)
             ->url(
@@ -523,7 +525,7 @@ class ConversationResource extends BaseResource
         return Action::make('open_purchase')
             ->label(__('admin.resources.conversations.actions.open_purchase'))
             ->icon(Heroicon::OutlinedShoppingCart)
-            ->color(Color::Amber)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::PurchasesView))
             ->disabled(fn (ConversationState $record): bool => $record->purchase === null)
             ->url(
@@ -539,7 +541,7 @@ class ConversationResource extends BaseResource
         return Action::make('open_payment')
             ->label(__('admin.resources.conversations.actions.open_payment'))
             ->icon(Heroicon::OutlinedBanknotes)
-            ->color('warning')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::PaymentsView))
             ->disabled(fn (ConversationState $record): bool => $record->payment === null)
             ->url(
@@ -555,7 +557,7 @@ class ConversationResource extends BaseResource
         return Action::make('open_raffle')
             ->label(__('admin.resources.conversations.actions.open_raffle'))
             ->icon(Heroicon::OutlinedTrophy)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesView))
             ->disabled(fn (ConversationState $record): bool => $record->currentRaffle === null)
             ->url(
@@ -571,7 +573,7 @@ class ConversationResource extends BaseResource
         return Action::make('open_last_whatsapp')
             ->label(__('admin.resources.conversations.actions.open_whatsapp_message'))
             ->icon(Heroicon::OutlinedPaperAirplane)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::WhatsappMessagesView))
             ->disabled(fn (ConversationState $record): bool => static::latestMessageId($record) === null)
             ->url(
@@ -587,7 +589,7 @@ class ConversationResource extends BaseResource
         return Action::make('mark_follow_up')
             ->label(__('admin.resources.conversations.actions.mark_follow_up'))
             ->icon(Heroicon::OutlinedBookmarkSquare)
-            ->color('warning')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::ConversationsManage))
             ->schema([
                 Textarea::make('note')

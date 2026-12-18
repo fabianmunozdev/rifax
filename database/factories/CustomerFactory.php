@@ -22,6 +22,7 @@ class CustomerFactory extends Factory
         return [
             'phone' => $phone,
             'name' => fake()->name(),
+            'name_confirmed_at' => now(),
             'document_number' => fake()->numerify('##########'),
             'wa_id' => preg_replace('/\D+/', '', $phone),
             'last_interaction_at' => now(),

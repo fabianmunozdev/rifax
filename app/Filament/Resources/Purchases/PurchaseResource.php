@@ -307,7 +307,7 @@ class PurchaseResource extends BaseResource
         return Action::make('open_latest_payment')
             ->label(__('admin.resources.purchases.actions.open_latest_payment'))
             ->icon(Heroicon::OutlinedBanknotes)
-            ->color(Color::Amber)
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::PaymentsView))
             ->disabled(fn (Purchase $record): bool => $record->latestPayment === null)
             ->url(
@@ -323,7 +323,7 @@ class PurchaseResource extends BaseResource
         return Action::make('send_payment_reminder')
             ->label(__('admin.resources.purchases.actions.send_payment_reminder'))
             ->icon(Heroicon::OutlinedBellAlert)
-            ->color('warning')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allowsAny([
                 PanelPermission::WhatsappMessagesManage,
                 PanelPermission::PaymentsReview,
@@ -359,7 +359,7 @@ class PurchaseResource extends BaseResource
         return Action::make('open_ticket')
             ->label(__('admin.resources.purchases.actions.open_ticket'))
             ->icon(Heroicon::OutlinedQrCode)
-            ->color('success')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::TicketsView))
             ->disabled(fn (Purchase $record): bool => $record->ticket === null)
             ->url(
@@ -375,7 +375,7 @@ class PurchaseResource extends BaseResource
         return Action::make('open_raffle')
             ->label(__('admin.resources.purchases.actions.open_raffle'))
             ->icon(Heroicon::OutlinedGiftTop)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesView))
             ->disabled(fn (Purchase $record): bool => $record->raffle === null)
             ->url(

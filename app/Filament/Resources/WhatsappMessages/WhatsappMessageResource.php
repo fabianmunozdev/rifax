@@ -393,7 +393,7 @@ class WhatsappMessageResource extends BaseResource
         return Action::make('retry_failed')
             ->label(__('admin.resources.whatsapp_messages.actions.retry_failed'))
             ->icon(Heroicon::OutlinedArrowPath)
-            ->color('danger')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::WhatsappMessagesManage))
             ->disabled(fn (WhatsappMessage $record): bool => ! (
                 $record->direction === 'outbound'
@@ -428,7 +428,7 @@ class WhatsappMessageResource extends BaseResource
         return Action::make('open_linked_ticket')
             ->label(__('admin.resources.whatsapp_messages.actions.open_ticket'))
             ->icon(Heroicon::OutlinedQrCode)
-            ->color('success')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::TicketsView))
             ->disabled(fn (WhatsappMessage $record): bool => blank($record->tracked_ticket_id))
             ->url(
@@ -444,7 +444,7 @@ class WhatsappMessageResource extends BaseResource
         return Action::make('open_linked_raffle')
             ->label(__('admin.resources.whatsapp_messages.actions.open_raffle'))
             ->icon(Heroicon::OutlinedGiftTop)
-            ->color('info')
+            ->color('gray')
             ->visible(fn (): bool => PanelAccess::allows(PanelPermission::RafflesView))
             ->disabled(fn (WhatsappMessage $record): bool => blank($record->tracked_raffle_id))
             ->url(

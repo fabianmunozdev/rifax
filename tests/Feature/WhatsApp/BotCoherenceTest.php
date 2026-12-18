@@ -74,6 +74,7 @@ class BotCoherenceTest extends TestCase
             'wa_id' => '573001112233',
             'name' => 'FabianM',
             'wa_profile_name' => 'FabianM',
+            'name_confirmed_at' => null,
             'document_number' => null,
             'accepted_privacy_at' => now(),
         ]);
@@ -208,5 +209,24 @@ class BotCoherenceTest extends TestCase
                 ]],
             ]],
         ])->assertOk();
+    }
+
+    public function test_typed_name_equal_to_the_profile_name_moves_on_to_the_document(): void
+    {
+        $customer = Customer::factory()->create([
+            'phone' => '+573001112233',
+            'wa_id' => '573001112233',
+            'name' => 'Camilo Muñoz',
+            'wa_profile_name' => 'Camilo Muñoz',
+            'name_confirmed_at' => null,
+            'document_number' => null,
+            'accepted_privacy_at' => now(),
+        ]);
+        $this->stateFor($customer, ['status' => 'onboarding_collect_name']);
+
+        $this->send(['type' => 'text', 'text' => ['body' => 'Camilo Muñoz']], profileName: 'Camilo Muñoz')
+            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_document');
+
+        $this->assertNotNull($customer->fresh()->name_confirmed_at);
     }
 }
