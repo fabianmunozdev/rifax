@@ -62,6 +62,7 @@ return [
             'unknown' => 'Desconocido',
         ],
         'whatsapp_intents' => [
+            'payment_rejected' => 'Pago rechazado',
             'raffle_winner_notification' => 'Notificación de ganador',
             'payment_approved_ticket' => 'Entrega de boleto aprobado',
             'purchase_payment_reminder' => 'Recordatorio de pago',
@@ -346,6 +347,9 @@ return [
                 'open_raffle' => 'Abrir rifa',
                 'open_ticket' => 'Abrir boleto',
                 'open_payment_proof' => 'Abrir comprobante',
+            ],
+            'helpers' => [
+                'rejection_reason' => 'El cliente recibirá este motivo por WhatsApp. Escríbelo claro y sin datos internos.',
             ],
             'modals' => [
                 'approve_payment' => 'Aprueba el pago, marca la compra como pagada, genera el boleto si hace falta y despacha las notificaciones salientes por WhatsApp.',

@@ -107,8 +107,10 @@ class BotFlowCatalog
                 $this->bot(WhatsAppReply::make(
                     $this->template('payment_approved_ticket', 'Hola {customer_name}, tu pago para {raffle_title} fue aprobado. Puedes ver tu boleto aquí: {ticket_url} Cualquier novedad te la comunicaremos por este medio. Gracias por participar.'),
                     [['id' => 'view_ticket', 'title' => 'Ver boleto'], ['id' => 'paid_menu', 'title' => 'Menú']],
-                ), ['inicio', 'inicio']),
+                ), ['pago', 'inicio']),
                 $this->bot('Tu boleto para '.self::RAFFLE.' ya está disponible.', [], [], 'document'),
+                $this->client('Ver boleto'),
+                $this->note('El bot envía otra vez la imagen del boleto, con sus números y el enlace.'),
             ]),
 
             $this->flow('reemplazo', 'Cambiar el comprobante', 'Antes de que el equipo lo revise.', [
@@ -119,7 +121,9 @@ class BotFlowCatalog
             ]),
 
             $this->flow('rechazado', 'Pago rechazado', 'El comprobante no sirvió.', [
-                $this->note('Al rechazar el pago en el panel, hoy el cliente no recibe un mensaje en ese momento. Se entera cuando vuelve a escribir.'),
+                $this->note('Al rechazar el pago, el equipo escribe el motivo en el panel y el bot le avisa al cliente:'),
+                $this->bot($this->template('payment_rejected', "Hola {customer_name}, revisamos tu comprobante para la rifa {raffle_title} y no pudimos aprobar el pago.\n\nMotivo: {reason}\n\nEnvía una foto o PDF del nuevo comprobante por este chat lo antes posible para conservar tus números.")),
+                $this->note('Si el cliente escribe otra cosa en lugar de enviar el comprobante:'),
                 $this->client('Hola'),
                 $this->bot("Tu pago fue rechazado. Envía una foto o PDF del nuevo comprobante para continuar.\n\n".$this->messages->renderPaymentWaitingReminder($purchase)->body),
                 $this->client('Foto del nuevo comprobante', 'image'),
@@ -261,6 +265,7 @@ class BotFlowCatalog
             'customer_name' => 'Ana',
             'raffle_title' => self::RAFFLE,
             'ticket_code' => 'ME-000123',
+            'reason' => 'La imagen está borrosa y no se ve el valor.',
             'ticket_url' => url('/boleto/ejemplo'),
             'winning_number' => '315',
             'draw_date' => '2027-01-29',

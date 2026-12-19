@@ -16,6 +16,11 @@ use InvalidArgumentException;
  */
 class PaymentFlow
 {
+    private const STATES_WITHOUT_PENDING_PAYMENT = [
+        'main_menu', 'info_help', 'purchase_paid', 'purchase_expired',
+        'purchase_select_raffle', 'purchase_enter_quantity', 'purchase_choose_mode', 'purchase_select_numbers',
+    ];
+
     public function __construct(
         protected BotKeywords $botKeywords,
         protected BotMessages $botMessages,
@@ -87,6 +92,44 @@ class PaymentFlow
         return 'Hemos recibido tu comprobante y tu compra está en revisión.'.PHP_EOL.PHP_EOL.'Te avisaremos por este medio cuando el pago sea aprobado o rechazado.'.PHP_EOL.PHP_EOL.'Si necesitas reemplazar el comprobante antes de la revisión, escribe REEMPLAZAR y envía el nuevo comprobante.';
     }
 
+    /**
+     * Si el cliente volvió al menú (o empezó otra compra), la conversación ya no
+     * apunta a su compra pendiente. Al enviar el comprobante, o pedir cambiarlo,
+     * se retoma la más reciente para que no pierda sus números.
+     */
+    public function resumePendingPurchase(Customer $customer, ConversationState $state, WhatsappMessage $inboundMessage, string $normText): void
+    {
+        $sendsProof = self::isProofMedia($inboundMessage);
+
+        if ((! $sendsProof && ! $this->botKeywords->isReplaceCommand($normText))
+            || ! in_array($state->status, self::STATES_WITHOUT_PENDING_PAYMENT, true)) {
+            return;
+        }
+
+        $purchase = Purchase::query()
+            ->where('customer_id', $customer->id)
+            // Una foto suelta no cambia un comprobante en revisión: para eso debe escribir REEMPLAZAR.
+            ->whereIn('status', $sendsProof ? ['reserved', 'rejected'] : ['reserved', 'rejected', 'payment_submitted'])
+            ->latest('id')
+            ->first();
+
+        if ($purchase === null) {
+            return;
+        }
+
+        $state->forceFill([
+            'status' => match ($purchase->status) {
+                'rejected' => 'purchase_rejected',
+                'payment_submitted' => 'purchase_under_review',
+                default => 'purchase_payment_instructions',
+            },
+            'purchase_id' => $purchase->id,
+            'reservation_id' => $purchase->reservation_id,
+            'current_raffle_id' => $purchase->raffle_id,
+        ])->save();
+        $state->setRelation('purchase', $purchase);
+    }
+
     public function handlePurchaseUnderReview(Customer $customer, ConversationState $state, WhatsappMessage $inboundMessage, string $normText): WhatsAppReply|string
     {
         $purchase = $state->purchase;
@@ -119,6 +162,7 @@ class PaymentFlow
                         originalFilename: self::proofFilename($inboundMessage),
                         mimeType: self::proofMimeType($inboundMessage),
                         metadata: ['replace_previous_payment_id' => $pendingPayment->id, 'replace_previous' => true],
+                        replacing: $pendingPayment,
                     );
                 } catch (InvalidArgumentException $e) {
                     return 'No pudimos reemplazar tu comprobante. Escribe ASESOR y te ayudamos personalmente, o MENU para ver las opciones.';

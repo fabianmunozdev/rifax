@@ -13,7 +13,10 @@ class SendTicketDocumentWhatsappAction
     ) {
     }
 
-    public function execute(Purchase $purchase): bool
+    /**
+     * @param  bool  $customerIsWriting  el cliente acaba de escribir, así que la ventana de 24 horas está abierta
+     */
+    public function execute(Purchase $purchase, bool $customerIsWriting = false): bool
     {
         $purchase->loadMissing(['customer', 'raffle', 'conversationStates', 'ticket']);
 
@@ -45,7 +48,7 @@ class SendTicketDocumentWhatsappAction
             return false;
         }
 
-        if (! $this->canSendDirectDocument($purchase)) {
+        if (! $customerIsWriting && ! $this->canSendDirectDocument($purchase)) {
             $cs = $purchase->conversationStates()->latest('updated_at')->first();
             Log::warning('SendTicketDocumentWhatsappAction skipped: outside 24h customer window.', [
                 'purchase_id' => $purchase->id,

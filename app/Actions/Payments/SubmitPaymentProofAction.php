@@ -23,6 +23,7 @@ class SubmitPaymentProofAction
 
     /**
      * @param  array<mixed>|null  $metadata
+     * @param  Payment|null  $replacing  pago en revisión cuyo comprobante se cambia; el anterior se conserva como historial
      */
     public function execute(
         Purchase $purchase,
@@ -32,6 +33,7 @@ class SubmitPaymentProofAction
         ?string $mimeType = null,
         ?int $fileSize = null,
         ?array $metadata = null,
+        ?Payment $replacing = null,
     ): Payment {
         // Disco privado: los comprobantes contienen datos bancarios y solo se sirven al panel con sesión.
         $storageDisk = PaymentProof::STORAGE_DISK;
@@ -54,17 +56,31 @@ class SubmitPaymentProofAction
             }
         }
 
+        // Un archivo que no se pudo descargar no debe tapar el comprobante que ya está en revisión.
+        if ($replacing !== null && $downloadError !== null) {
+            throw new InvalidArgumentException('The replacement proof could not be downloaded.');
+        }
+
         $metadata = array_merge($metadata ?? [], array_filter([
             'whatsapp_media_id' => $mediaId !== '' ? $mediaId : null,
             'whatsapp_media' => is_array($downloadMeta) ? ($downloadMeta['meta'] ?? null) : null,
             'whatsapp_media_download_error' => $downloadError,
         ], fn (mixed $value): bool => $value !== null));
 
-        $payment = DB::transaction(function () use ($purchase, $whatsappMessage, $storagePath, $originalFilename, $mimeType, $fileSize, $metadata): Payment {
+        $payment = DB::transaction(function () use ($purchase, $whatsappMessage, $storagePath, $originalFilename, $mimeType, $fileSize, $metadata, $replacing): Payment {
+            // Mismo orden de bloqueo que la aprobación y el rechazo: primero el pago.
+            $lockedPayment = $replacing !== null
+                ? Payment::query()->where('purchase_id', $purchase->id)->lockForUpdate()->findOrFail($replacing->id)
+                : null;
+
+            if ($lockedPayment !== null && $lockedPayment->status !== 'pending_review') {
+                throw new InvalidArgumentException('The payment was already reviewed.');
+            }
+
             /** @var Purchase $lockedPurchase */
             $lockedPurchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
 
-            if (! in_array($lockedPurchase->status, ['reserved', 'rejected'], true)) {
+            if (! in_array($lockedPurchase->status, $lockedPayment !== null ? ['payment_submitted'] : ['reserved', 'rejected'], true)) {
                 throw new InvalidArgumentException('The purchase is not ready to receive a payment proof.');
             }
 
@@ -78,7 +94,7 @@ class SubmitPaymentProofAction
                 throw new InvalidArgumentException('The raffle draw time has already been reached. Payment proofs can no longer be received for this raffle.');
             }
 
-            $payment = Payment::query()->create([
+            $payment = $lockedPayment ?? Payment::query()->create([
                 'purchase_id' => $lockedPurchase->id,
                 'status' => 'pending_review',
                 'expected_amount' => $lockedPurchase->total_amount,
@@ -87,6 +103,8 @@ class SubmitPaymentProofAction
                 'proof_channel' => 'whatsapp',
                 'metadata_json' => $metadata,
             ]);
+
+            $lockedPayment?->forceFill(['proof_received_at' => now()])->save();
 
             PaymentProof::query()->create([
                 'payment_id' => $payment->id,

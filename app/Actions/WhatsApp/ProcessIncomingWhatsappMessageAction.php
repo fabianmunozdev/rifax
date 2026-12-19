@@ -12,6 +12,7 @@ use App\Actions\WhatsApp\Bot\MainMenuFlow;
 use App\Actions\WhatsApp\Bot\OnboardingFlow;
 use App\Actions\WhatsApp\Bot\PaymentFlow;
 use App\Actions\WhatsApp\Bot\PurchaseFlow;
+use App\Actions\WhatsApp\Bot\TicketFlow;
 use App\Jobs\StoreInboundWhatsappMediaJob;
 use App\Models\ConversationState;
 use App\Models\Customer;
@@ -39,6 +40,7 @@ class ProcessIncomingWhatsappMessageAction
         protected OnboardingFlow $onboardingFlow,
         protected PaymentFlow $paymentFlow,
         protected PurchaseFlow $purchaseFlow,
+        protected TicketFlow $ticketFlow,
         protected DispatchOutboundWhatsappMessageAction $dispatchOutboundWhatsappMessageAction,
         protected HumanHandoffAction $humanHandoffAction,
         protected ResolvePublishedContentAction $resolvePublishedContentAction,
@@ -430,6 +432,12 @@ class ProcessIncomingWhatsappMessageAction
                 .'Para volver al menú principal escribe MENU.';
         }
 
+        if ($this->botKeywords->isTicketRequest($normText)) {
+            return $this->ticketFlow->handle($customer, $this->botKeywords->extractTicketId($normText));
+        }
+
+        $this->paymentFlow->resumePendingPurchase($customer, $state, $inboundMessage, $normText);
+
         if (($mediaReply = $this->replyToNonTextMessage($state, $inboundMessage)) !== null) {
             return $mediaReply;
         }
@@ -468,7 +476,7 @@ class ProcessIncomingWhatsappMessageAction
             'purchase_select_numbers' => $this->purchaseFlow->handlePurchaseSelectNumbers($customer, $state, $text),
             'purchase_payment_instructions', 'purchase_rejected' => $this->paymentFlow->handlePaymentProofStep($customer, $state, $inboundMessage),
             'purchase_under_review' => $this->paymentFlow->handlePurchaseUnderReview($customer, $state, $inboundMessage, $normText),
-            'purchase_paid' => 'Tu compra ya fue aprobada. Muy pronto podrás consultar tu boleto desde este chat.',
+            'purchase_paid' => 'Tu compra ya fue aprobada. Para ver tu boleto escribe VER BOLETO, o escribe MENU para ver las opciones.',
             'purchase_expired' => $this->purchaseFlow->handleExpiredState($customer, $state, $text),
             'onboarding_privacy_consent' => $this->onboardingFlow->handleOnboardingPrivacyConsent($customer, $state, $text, $inboundMessage),
             'onboarding_collect_name' => ($this->onboardingFlow->handleOnboardingCollectName($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),

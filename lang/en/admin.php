@@ -62,6 +62,7 @@ return [
             'unknown' => 'Unknown',
         ],
         'whatsapp_intents' => [
+            'payment_rejected' => 'Rejected payment',
             'raffle_winner_notification' => 'Winner notification',
             'payment_approved_ticket' => 'Approved ticket delivery',
             'purchase_payment_reminder' => 'Payment reminder',
@@ -346,6 +347,9 @@ return [
                 'open_raffle' => 'Open raffle',
                 'open_ticket' => 'Open ticket',
                 'open_payment_proof' => 'Open payment proof',
+            ],
+            'helpers' => [
+                'rejection_reason' => 'The customer will receive this reason on WhatsApp. Keep it clear and free of internal details.',
             ],
             'modals' => [
                 'approve_payment' => 'Approves the payment, marks the purchase as paid, generates the ticket if needed, and dispatches outbound WhatsApp notifications.',

@@ -90,7 +90,7 @@ class SendPurchasePaidWhatsappNotificationAction
 
         $buttons = [];
         if (filled($variables['ticket_url'] ?? null)) {
-            $buttons[] = ['id' => 'view_ticket:'.($purchase->ticket?->token ?? 'paid'), 'title' => 'Ver boleto'];
+            $buttons[] = ['id' => 'view_ticket:'.$purchase->ticket->id, 'title' => 'Ver boleto'];
         }
         $buttons[] = ['id' => 'paid_menu', 'title' => 'Menú'];
 

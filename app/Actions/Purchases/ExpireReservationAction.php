@@ -3,18 +3,15 @@
 namespace App\Actions\Purchases;
 
 use App\Actions\WhatsApp\QueueOperationalCampaignWhatsappAction;
-use App\Actions\WhatsApp\QueueOutboundWhatsappMessageAction;
 use App\Models\ConversationState;
 use App\Models\PurchaseNumber;
 use App\Models\Reservation;
-use App\Support\WhatsAppReply;
 use Illuminate\Support\Facades\DB;
 
 class ExpireReservationAction
 {
     public function __construct(
         protected QueueOperationalCampaignWhatsappAction $queueOperationalCampaignWhatsappAction,
-        protected QueueOutboundWhatsappMessageAction $queueOutboundWhatsappMessageAction,
     ) {
     }
 
@@ -112,36 +109,18 @@ class ExpireReservationAction
 
             $fallback = 'Hola {customer_name}, tu reserva para {raffle_title} venció y tus números fueron liberados. Si quieres participar de nuevo, escribe COMPRAR o toca el botón para continuar.';
 
-            $message = $this->queueOperationalCampaignWhatsappAction->execute(
+            $this->queueOperationalCampaignWhatsappAction->execute(
                 customer: $customer,
                 intent: 'purchase_expired',
                 variables: $variables,
                 context: $context,
                 fallback: $fallback,
                 dedupHours: 2,
-            );
-
-            if ($message !== null) {
-                $body = (string) ($message->body_text ?? $this->renderTemplate($fallback, $variables));
-                if (trim($body) === '') {
-                    return;
-                }
-
-                $reply = WhatsAppReply::make($body, [
+                buttons: [
                     ['id' => 'expired_new_purchase', 'title' => 'Comprar de nuevo'],
                     ['id' => 'expired_menu', 'title' => 'Menú'],
-                ]);
-
-                $this->queueOutboundWhatsappMessageAction->execute(
-                    customer: $customer,
-                    messageType: 'interactive',
-                    bodyText: $body,
-                    payloadJson: array_merge($message->payload_json ?? [], [
-                        'interactive' => $reply->toInteractiveMetaPayload(),
-                        'interactive_buttons' => $reply->buttons,
-                    ]),
-                );
-            }
+                ],
+            );
         } catch (\Throwable $e) {
             rescue(fn () => logs()->error('ExpireReservationAction sendExpirationNotification failed.', [
                 'customer_id' => $customer?->id,
@@ -149,20 +128,5 @@ class ExpireReservationAction
                 'message' => $e->getMessage(),
             ]));
         }
-    }
-
-    /**
-     * @param  array<string, scalar|null>  $variables
-     */
-    protected function renderTemplate(?string $template, array $variables): string
-    {
-        if ($template === null || $template === '') {
-            return '';
-        }
-
-        return collect($variables)->reduce(
-            fn (string $text, mixed $value, string $key): string => str_replace('{'.$key.'}', (string) $value, $text),
-            $template,
-        );
     }
 }

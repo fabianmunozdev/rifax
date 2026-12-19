@@ -5,6 +5,7 @@ namespace App\Actions\WhatsApp;
 use App\Models\ContentEntry;
 use App\Models\Customer;
 use App\Models\WhatsappMessage;
+use App\Support\WhatsAppReply;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
@@ -19,6 +20,7 @@ class QueueOperationalCampaignWhatsappAction
      * @param  array<string, scalar|null>  $variables
      * @param  array<string, scalar|null>  $context
      * @param  array<string, scalar|null>  $templateDefaults
+     * @param  list<array{id: string, title: string}>  $buttons  solo se usan cuando no sale por plantilla
      */
     public function execute(
         Customer $customer,
@@ -28,6 +30,7 @@ class QueueOperationalCampaignWhatsappAction
         ?string $fallback = null,
         int $dedupHours = 24,
         array $templateDefaults = [],
+        array $buttons = [],
     ): ?WhatsappMessage {
         if ($this->recentDuplicateExists($customer, $intent, $context, $dedupHours)) {
             return null;
@@ -84,6 +87,20 @@ class QueueOperationalCampaignWhatsappAction
                 messageType: 'template',
                 bodyText: $bodyText,
                 payloadJson: $payloadJson,
+            );
+        }
+
+        if ($buttons !== [] && trim($bodyText) !== '') {
+            $reply = WhatsAppReply::make($bodyText, $buttons);
+
+            return $this->queueOutboundWhatsappMessageAction->execute(
+                customer: $customer,
+                messageType: 'interactive',
+                bodyText: $bodyText,
+                payloadJson: $payloadJson + [
+                    'interactive' => $reply->toInteractiveMetaPayload(),
+                    'interactive_buttons' => $reply->buttons,
+                ],
             );
         }
 

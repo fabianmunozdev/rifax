@@ -70,7 +70,10 @@ class BotKeywords
         }
 
         if (Str::startsWith($payload, 'view_ticket:')) {
-            return 'MENU';
+            // Los botones enviados antes no traían el número del boleto ("view_ticket:paid").
+            $ticketId = substr($payload, 12);
+
+            return trim('VER BOLETO '.(ctype_digit($ticketId) ? $ticketId : ''));
         }
 
         if (Str::startsWith($payload, 'ticket_web:')) {
@@ -158,6 +161,16 @@ class BotKeywords
                 'REEMPLAZAR', 'REEMPLAZA', 'REEMPLAZO', 'CAMBIAR COMPROBANTE', 'CAMBIO COMPROBANTE',
                 'NUEVO COMPROBANTE', 'OTRO COMPROBANTE', 'CORREGIR COMPROBANTE',
             ]);
+    }
+
+    public function isTicketRequest(string $normText): bool
+    {
+        return preg_match('/^(?:VER|MI|MIS|QUIERO VER|ENVIAR|ENVIAME)(?: EL| LOS| MI| MIS)? BOLETOS?(?: \d{1,18})?$/', $normText) === 1;
+    }
+
+    public function extractTicketId(string $normText): ?int
+    {
+        return preg_match('/ BOLETO (\d{1,18})$/', $normText, $matches) === 1 ? (int) $matches[1] : null;
     }
 
     public function isFaqShortcut(string $normText): bool
