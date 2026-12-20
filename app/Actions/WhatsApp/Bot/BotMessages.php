@@ -5,10 +5,10 @@ namespace App\Actions\WhatsApp\Bot;
 use App\Actions\Content\ResolvePublishedContentAction;
 use App\Models\ConversationState;
 use App\Models\Customer;
-use App\Models\LegalPage;
 use App\Models\PaymentMethod;
 use App\Models\Purchase;
 use App\Models\Raffle;
+use App\Models\RaffleInterest;
 use App\Support\PickerAuthToken;
 use App\Support\WhatsAppReply;
 use Illuminate\Support\Collection;
@@ -19,8 +19,16 @@ use Illuminate\Support\Str;
  */
 class BotMessages
 {
-    /** La ley exige decir dónde consultar la política al pedir la autorización. */
-    public const PRIVACY_POLICY_NOTICE = 'Puedes consultar nuestra política de tratamiento de datos en el menú, opción 6 (Condiciones y privacidad).';
+    /** Se muestra al pedir los datos: enviarlos es la autorización, y el mensaje queda como evidencia. */
+    public const DATA_CONSENT_NOTICE = 'Al enviar tus datos autorizas su tratamiento para gestionar tu participación. Puedes consultar la política en el menú, opción 6.';
+
+    public const NOT_UNDERSTOOD = 'No entendí tu mensaje. Elige una opción:';
+
+    public const BUY_BUTTON = ['id' => 'start_purchase', 'title' => 'Comprar boletos'];
+
+    public const MENU_BUTTON = ['id' => 'main_menu', 'title' => 'Menú'];
+
+    public const LEGAL_BUTTON = ['id' => 'legal_info', 'title' => 'Términos y datos'];
 
     /** Si el menú principal debe abrir con el saludo (solo al inicio de una conversación). */
     protected bool $greet = true;
@@ -35,27 +43,32 @@ class BotMessages
         $this->greet = $greet;
     }
 
-    public function renderPrivacyConsentPrompt(): WhatsAppReply|string
+    /**
+     * Primer paso de la conversación, y a donde vuelve el bot cuando no entiende.
+     */
+    public function renderWelcome(?string $body = null): WhatsAppReply
     {
-        $body = 'Antes de continuar con tu compra necesitamos tu autorización para el tratamiento de datos personales y la aceptación de las condiciones de compra (nombre y cédula) con el fin de gestionar tu participación.'.PHP_EOL.PHP_EOL
-            // Sin enlace aquí para no sacar al cliente de la compra; la política se abre desde el menú.
-            .self::PRIVACY_POLICY_NOTICE.PHP_EOL.PHP_EOL
-            .'Responde ACEPTO o NO ACEPTO, o usa los botones de abajo.';
+        $body ??= $this->greet
+            ? $this->resolvePublishedContentAction->byKey(
+                'system.menu.welcome',
+                [],
+                'Hola, soy el asistente de '.config('app.name').'. Elige una opción:',
+            )
+            : '¿Qué quieres hacer?';
 
-        return WhatsAppReply::make($body, [
-            ['id' => 'privacy_accept', 'title' => 'Acepto'],
-            ['id' => 'privacy_reject', 'title' => 'No acepto'],
-        ]);
+        return WhatsAppReply::make($body, [self::BUY_BUTTON, self::MENU_BUTTON]);
     }
 
-    public function renderCollectNamePrompt(): WhatsAppReply|string
+    public function renderCollectNamePrompt(bool $withConsentNotice = true): WhatsAppReply|string
     {
-        return 'Para continuar con tu compra, por favor responde con tu nombre completo.';
+        return 'Para generar tu boleto, responde con tu nombre y apellido.'
+            .($withConsentNotice ? PHP_EOL.PHP_EOL.self::DATA_CONSENT_NOTICE : '');
     }
 
-    public function renderCollectDocumentPrompt(): WhatsAppReply|string
+    public function renderCollectDocumentPrompt(bool $withConsentNotice = false): WhatsAppReply|string
     {
-        return 'Ahora responde con tu número de cédula (solo números).';
+        return 'Ahora responde con tu número de cédula (solo números).'
+            .($withConsentNotice ? PHP_EOL.PHP_EOL.self::DATA_CONSENT_NOTICE : '');
     }
 
     /**
@@ -74,46 +87,27 @@ class BotMessages
 
     public function renderMainMenu(): WhatsAppReply|string
     {
-        $welcome = $this->greet
-            ? $this->resolvePublishedContentAction->byKey(
-                'system.menu.welcome',
-                [],
-                'Hola, soy el asistente de '.config('app.name').'. Responde con la opción que necesitas o usa los botones de abajo.',
-            ).PHP_EOL.PHP_EOL
-            : '';
-
-        $body = $welcome
-            .($this->greet ? 'Estas son tus opciones:' : '¿En qué más te puedo ayudar?').PHP_EOL
-            .'1. Comprar'.PHP_EOL
-            .'2. Números disponibles'.PHP_EOL
-            .'3. Mis números'.PHP_EOL
-            .'4. Estadísticas'.PHP_EOL
-            .'5. Próximas rifas'.PHP_EOL
-            .'6. Condiciones y privacidad'.PHP_EOL
-            .'7. Ayuda'.PHP_EOL.PHP_EOL
-            .'Responde con el número de la opción o toca un botón.';
+        $body = 'Elige una opción:'.PHP_EOL
+            .'1. Comprar boletos'.PHP_EOL
+            .'2. Elegir mis números'.PHP_EOL
+            .'3. Mis compras'.PHP_EOL
+            .'4. Fecha del sorteo'.PHP_EOL
+            .'5. Próxima rifa'.PHP_EOL
+            .'6. Términos y datos'.PHP_EOL
+            .'7. Ayuda';
 
         return WhatsAppReply::make($body, [
-            ['id' => 'menu_1', 'title' => 'Comprar'],
-            ['id' => 'menu_3', 'title' => 'Mis números'],
+            self::BUY_BUTTON,
+            ['id' => 'menu_3', 'title' => 'Mis compras'],
             ['id' => 'menu_7', 'title' => 'Ayuda'],
         ]);
     }
 
-    public function renderRaffleSelection(Raffle $raffle): WhatsAppReply|string
+    public function renderNoActiveRaffle(): WhatsAppReply
     {
-        $body = 'Tenemos esta rifa activa:'.PHP_EOL
-            ."{$raffle->title}".PHP_EOL.PHP_EOL
-            .'Valor por número: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).PHP_EOL
-            .$this->formatLotteryReference($raffle).PHP_EOL
-            .'Fecha: '.$this->formatRaffleDrawDate($raffle).PHP_EOL.PHP_EOL
-            .'Responde:'.PHP_EOL
-            .'1. Continuar'.PHP_EOL
-            .'2. Volver al menú';
-
-        return WhatsAppReply::make($body, [
-            ['id' => 'raffle_continue', 'title' => 'Continuar'],
-            ['id' => 'raffle_back', 'title' => 'Menú'],
+        return WhatsAppReply::make('Ahora mismo no tenemos una rifa a la venta.', [
+            ['id' => 'menu_5', 'title' => 'Próxima rifa'],
+            self::MENU_BUTTON,
         ]);
     }
 
@@ -122,42 +116,58 @@ class BotMessages
      */
     public function renderRaffleOptions(Collection $raffles): WhatsAppReply|string
     {
+        $raffles = $raffles->values();
         $options = $raffles
-            ->values()
-            ->map(function (Raffle $raffle, int $index): string {
-                $position = $index + 1;
-
-                return $position.'. '.$raffle->title
-                    .' | Valor: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number)
-                    .' | '.$this->formatLotteryReference($raffle)
-                    .' | Fecha: '.$this->formatRaffleDrawDate($raffle);
-            })
+            ->map(fn (Raffle $raffle, int $index): string => ($index + 1).'. '.$raffle->title.PHP_EOL
+                .'   '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).' por número. '
+                .$this->formatRaffleDrawDate($raffle))
             ->implode(PHP_EOL);
 
-        return 'Tenemos varias rifas activas disponibles.'.PHP_EOL.PHP_EOL
-            .$options.PHP_EOL.PHP_EOL
-            .'Responde con el número de la rifa que deseas comprar o escribe MENU.';
+        return WhatsAppReply::make(
+            '¿En cuál rifa quieres participar?'.PHP_EOL.PHP_EOL.$options
+                .($raffles->count() > 3 ? PHP_EOL.PHP_EOL.'Responde con el número de la rifa.' : ''),
+            $raffles->count() > 3 ? [] : $raffles
+                ->map(fn (Raffle $raffle, int $index): array => ['id' => 'raffle_'.($index + 1), 'title' => ($index + 1).'. '.$raffle->title])
+                ->all(),
+        );
     }
 
+    /**
+     * La rifa y la cantidad van en un solo mensaje. Los botones parten del mínimo de la rifa.
+     */
     public function renderQuantityPrompt(Raffle $raffle): WhatsAppReply|string
     {
-        return '¿Cuántos números deseas comprar?'.PHP_EOL.PHP_EOL
-            ."Compra mínima para esta rifa: {$raffle->min_numbers_per_purchase}";
+        return $this->withQuantityButtons(
+            $raffle,
+            $raffle->title.PHP_EOL
+                .'Valor por número: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).PHP_EOL
+                .$this->formatLotteryReference($raffle).PHP_EOL
+                .'Fecha: '.$this->formatRaffleDrawDate($raffle).PHP_EOL.PHP_EOL
+                .'¿Cuántos números quieres? Toca una opción o escribe la cantidad.',
+        );
+    }
+
+    public function withQuantityButtons(Raffle $raffle, string $body): WhatsAppReply
+    {
+        $min = max(1, (int) $raffle->min_numbers_per_purchase);
+        $max = $raffle->maxHeldNumbersPerCustomer();
+
+        return WhatsAppReply::make($body, collect(range($min, $min + 2))
+            ->filter(fn (int $quantity): bool => $quantity <= $max)
+            ->map(fn (int $quantity): array => ['id' => 'qty_'.$quantity, 'title' => (string) $quantity])
+            ->values()
+            ->all());
     }
 
     public function renderChooseMode(): WhatsAppReply|string
     {
-        $body = '¿Cómo deseas elegir tus números?'.PHP_EOL
-            .'1. Elegir manualmente'.PHP_EOL
-            .'2. Asignación aleatoria';
-
-        return WhatsAppReply::make($body, [
+        return WhatsAppReply::make('¿Cómo quieres tus números?', [
             ['id' => 'mode_manual', 'title' => 'Elegir yo'],
             ['id' => 'mode_random', 'title' => 'Aleatorio'],
         ]);
     }
 
-    public function renderNumberSelectionPrompt(Raffle $raffle, int $quantity, ?Customer $customer = null): WhatsAppReply|string
+    public function renderNumberSelectionPrompt(Raffle $raffle, int $quantity, ?Customer $customer = null, ?string $body = null): WhatsAppReply
     {
         $query = [
             'raffle' => $raffle->slug,
@@ -173,7 +183,9 @@ class BotMessages
         }
         $pickerUrl = route('raffles.number-picker', $query);
 
-        return 'Escoge aquí tus números:'.PHP_EOL.$pickerUrl;
+        $body ??= $quantity === 1 ? 'Escoge tu número:' : "Escoge tus {$quantity} números:";
+
+        return WhatsAppReply::link($body, 'Elegir números', $pickerUrl);
     }
 
     public function renderNumberExamples(int $quantity, int $digits): WhatsAppReply|string
@@ -185,7 +197,7 @@ class BotMessages
             ->implode(',');
     }
 
-    public function renderReservationConfirmation(Purchase $purchase): WhatsAppReply|string
+    public function renderReservationConfirmation(Purchase $purchase): WhatsAppReply
     {
         $reservedNumbers = $purchase->numbers->pluck('number')->implode(', ');
         $paymentInstructions = $this->renderPaymentInstructionsList($purchase);
@@ -202,7 +214,8 @@ class BotMessages
         }
 
         $body = $message.PHP_EOL.PHP_EOL
-            .'Después de pagar, envía una foto clara del comprobante por este chat para continuar.';
+            .'Después de pagar, envía una foto clara del comprobante por este chat para continuar.'.PHP_EOL.PHP_EOL
+            .'Al pagar aceptas los términos y el tratamiento de tus datos. Consúltalos en el menú, opción 6.';
 
         return WhatsAppReply::make($body, []);
     }
@@ -226,17 +239,17 @@ class BotMessages
         return "Tienes {$minutes} {$minuteLabel} para enviar tu comprobante de pago antes de que los números sean liberados nuevamente.";
     }
 
-    public function renderPaymentWaitingReminder(?Purchase $purchase): WhatsAppReply|string
+    public function renderPaymentWaitingReminder(?Purchase $purchase, string $intro = 'Aún estamos esperando tu comprobante de pago.'): WhatsAppReply
     {
         $body = (! $purchase instanceof Purchase)
             ? 'Envía tu comprobante de pago por imagen en este chat para continuar.'
-            : (function () use ($purchase): string {
+            : (function () use ($purchase, $intro): string {
                 $paymentInstructions = $this->renderPaymentInstructionsList($purchase);
                 if ($paymentInstructions === '') {
-                    return 'Envía tu comprobante de pago por imagen en este chat para continuar.';
+                    return $intro.' Envía una foto clara del comprobante por este chat.';
                 }
 
-                return 'Aún estamos esperando tu comprobante de pago.'.PHP_EOL.PHP_EOL
+                return $intro.PHP_EOL.PHP_EOL
                     .'Te recuerdo las opciones de pago disponibles para esta compra:'.PHP_EOL.PHP_EOL
                     .$paymentInstructions.PHP_EOL.PHP_EOL
                     .'Cuando completes el pago, envía una foto clara del comprobante por este chat.';
@@ -333,42 +346,20 @@ class BotMessages
         return implode(PHP_EOL, $lines);
     }
 
-    public function renderAvailableNumbers(): WhatsAppReply|string
-    {
-        $raffles = $this->botRaffles->getActiveRaffles();
-
-        if ($raffles->isEmpty()) {
-            return 'Ahora mismo no tenemos una rifa activa disponible.';
-        }
-
-        if ($raffles->count() === 1) {
-            $raffle = $raffles->first();
-            $availableCount = $raffle?->numbers()->where('status', 'available')->count();
-
-            return "La rifa {$raffle->title} tiene {$availableCount} número(s) disponibles.".PHP_EOL.PHP_EOL.'Si deseas comprar, escribe COMPRAR. Para ver todas las opciones, escribe MENU.';
-        }
-
-        $summary = $raffles
-            ->map(function (Raffle $raffle): string {
-                $availableCount = $raffle->numbers()->where('status', 'available')->count();
-
-                return "- {$raffle->title}: {$availableCount} número(s) disponibles";
-            })
-            ->implode(PHP_EOL);
-
-        return 'Estas son las rifas activas y su disponibilidad actual:'.PHP_EOL
-            .$summary.PHP_EOL.PHP_EOL
-            .'Si deseas comprar, escribe COMPRAR. Para ver todas las opciones, escribe MENU.';
-    }
-
     public function renderMyNumbers(Customer $customer): WhatsAppReply|string
     {
-        $summary = $customer->purchases()
+        $purchases = $customer->purchases()
             ->with(['numbers', 'raffle'])
             ->whereNotIn('status', ['expired', 'cancelled'])
             ->latest()
             ->take(5)
-            ->get()
+            ->get();
+
+        if ($purchases->isEmpty()) {
+            return WhatsAppReply::make('Aún no tienes compras registradas.', [self::BUY_BUTTON, self::MENU_BUTTON]);
+        }
+
+        $summary = $purchases
             ->map(function (Purchase $purchase): string {
                 $numbers = $purchase->numbers->pluck('number')->implode(', ') ?: '-';
                 $title = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'Rifa';
@@ -379,9 +370,10 @@ class BotMessages
             })
             ->implode(PHP_EOL.PHP_EOL);
 
-        return $summary !== ''
-            ? 'Estas son tus compras:'.PHP_EOL.PHP_EOL.$summary.PHP_EOL.PHP_EOL.'Escribe MENU para ver las opciones.'
-            : 'Aún no tienes compras registradas. Si deseas participar, escribe COMPRAR.';
+        return WhatsAppReply::make('Estas son tus compras:'.PHP_EOL.PHP_EOL.$summary, [
+            $purchases->contains('status', 'paid') ? ['id' => 'view_ticket:', 'title' => 'Ver boleto'] : self::BUY_BUTTON,
+            self::MENU_BUTTON,
+        ]);
     }
 
     public static function purchaseStatusText(?string $status): string
@@ -397,118 +389,74 @@ class BotMessages
         };
     }
 
-    public function renderStatistics(): WhatsAppReply|string
+    /**
+     * Sin vendidos ni disponibles: el negocio no muestra cuántos números quedan.
+     */
+    public function renderDrawInfo(): WhatsAppReply|string
     {
         $raffles = $this->botRaffles->getActiveRaffles();
 
         if ($raffles->isEmpty()) {
-            return 'Ahora mismo no tenemos una rifa activa disponible.';
-        }
-
-        if ($raffles->count() === 1) {
-            $raffle = $raffles->first();
-            $availableCount = $raffle?->numbers()->where('status', 'available')->count();
-            $soldCount = $raffle?->numbers()->where('status', 'paid')->count();
-
-            return "Estado actual de {$raffle->title}:".PHP_EOL
-                ."- Vendidos: {$soldCount}".PHP_EOL
-                ."- Disponibles: {$availableCount}".PHP_EOL
-                .'- '.$this->formatLotteryReference($raffle).PHP_EOL
-                .'- Fecha: '.$this->formatRaffleDrawDate($raffle);
+            return $this->renderNoActiveRaffle();
         }
 
         $summary = $raffles
-            ->map(function (Raffle $raffle): string {
-                $availableCount = $raffle->numbers()->where('status', 'available')->count();
-                $soldCount = $raffle->numbers()->where('status', 'paid')->count();
-
-                return $raffle->title.PHP_EOL
-                    ."- Vendidos: {$soldCount}".PHP_EOL
-                    ."- Disponibles: {$availableCount}".PHP_EOL
-                    .'- '.$this->formatLotteryReference($raffle).PHP_EOL
-                    .'- Fecha: '.$this->formatRaffleDrawDate($raffle);
-            })
+            ->map(fn (Raffle $raffle): string => 'Estado actual de '.$raffle->title.':'.PHP_EOL.PHP_EOL
+                .'- '.$this->formatLotteryReference($raffle).PHP_EOL
+                .'- Fecha: '.$this->formatRaffleDrawDate($raffle))
             ->implode(PHP_EOL.PHP_EOL);
 
-        return 'Estas son las estadísticas de las rifas activas:'.PHP_EOL.PHP_EOL.$summary;
-    }
-
-    public function renderConditions(): WhatsAppReply|string
-    {
-        return $this->conditionsText().PHP_EOL.PHP_EOL
-            .'Si deseas comprar, escribe COMPRAR. Si deseas volver al menú, escribe MENU.';
+        return WhatsAppReply::make($summary, [self::BUY_BUTTON, self::MENU_BUTTON]);
     }
 
     /**
-     * Si consulta las condiciones mientras se le pide la autorización, se le vuelve a
-     * preguntar en el mismo mensaje: sigue en la compra y la evidencia guarda el texto completo.
+     * WhatsApp admite un solo botón con enlace por mensaje: lleva a una página con los dos documentos.
      */
-    public function renderConditionsDuringConsent(): WhatsAppReply|string
+    public function renderLegal(): WhatsAppReply|string
     {
-        return WhatsAppReply::prefixed($this->conditionsText().PHP_EOL.PHP_EOL, $this->renderPrivacyConsentPrompt());
-    }
-
-    protected function conditionsText(): string
-    {
-        $conditions = $this->resolvePublishedContentAction->byIntent(
-            'terms_conditions',
-            [],
-            'Estas son las condiciones principales de la rifa:'.PHP_EOL
-            .'- La compra se realiza por este chat.'.PHP_EOL
-            .'- Los números se reservan por tiempo limitado.'.PHP_EOL
-            .'- El pago se confirma manualmente.'.PHP_EOL
-            .'- El boleto se envía cuando el pago es aprobado.',
+        return WhatsAppReply::link(
+            'Consulta aquí los términos y condiciones y el tratamiento de tus datos.',
+            self::LEGAL_BUTTON['title'],
+            route('legal.index'),
         );
-
-        $links = collect([
-            'Términos y condiciones' => LegalPage::TERMS,
-            'Política de tratamiento de datos' => LegalPage::PRIVACY,
-        ])
-            ->map(fn (string $slug): ?string => LegalPage::findPublished($slug)?->publicUrl())
-            ->filter()
-            ->map(fn (string $url, string $label): string => $label.': '.$url)
-            ->implode(PHP_EOL);
-
-        return $links === '' ? $conditions : $conditions.PHP_EOL.PHP_EOL.$links;
     }
 
     public function renderHelp(): WhatsAppReply|string
     {
-        // Texto fijo: sus números deben coincidir con el estado 'info_help'.
+        return WhatsAppReply::make('Elige una opción:', [
+            ['id' => 'help_2', 'title' => 'Métodos de pago'],
+            ['id' => 'help_3', 'title' => 'Mis compras'],
+            ['id' => 'help_4', 'title' => 'Hablar con asesor'],
+        ]);
+    }
+
+    public function renderUpcomingRaffle(): WhatsAppReply|string
+    {
+        $raffle = $this->botRaffles->getUpcomingRaffle();
+
         return WhatsAppReply::make(
-            'Puedo ayudarte con:'.PHP_EOL
-            .'1. Condiciones y privacidad'.PHP_EOL
-            .'2. Métodos de pago'.PHP_EOL
-            .'3. Estado de mis compras'.PHP_EOL
-            .'4. Hablar con un asesor'.PHP_EOL.PHP_EOL
-            .'Responde con el número de la opción o escribe MENU para volver.',
-            [
-                ['id' => 'help_2', 'title' => 'Métodos de pago'],
-                ['id' => 'help_3', 'title' => 'Mis compras'],
-                ['id' => 'help_4', 'title' => 'Hablar con asesor'],
-            ],
+            ($raffle !== null ? 'La próxima rifa: '.$raffle->title.'.' : 'Pronto anunciaremos la próxima rifa.').PHP_EOL
+                .'Si quieres obtener un descuento del '.RaffleInterest::DISCOUNT_PERCENT.'%, toca el botón para registrarte.',
+            [['id' => 'raffle_interest', 'title' => 'Registrarme'], self::MENU_BUTTON],
         );
     }
 
-    public function renderUpcomingRaffles(): WhatsAppReply|string
+    public function renderProofReceived(): string
     {
-        $base = $this->resolvePublishedContentAction->byIntent(
-            'upcoming_raffles',
-            [],
-            'Pronto compartiremos las próximas rifas disponibles. Escribe MENU para volver.',
+        return 'Hemos recibido tu comprobante y tu compra está en revisión.';
+    }
+
+    public function renderReplaceHint(): string
+    {
+        return 'Si necesitas reemplazar el comprobante antes de la revisión, escribe REEMPLAZAR y envía el nuevo comprobante.';
+    }
+
+    public function renderInterestRegistered(Customer $customer, ?Raffle $raffle): WhatsAppReply
+    {
+        return WhatsAppReply::make(
+            'Listo, '.$customer->name.'. Quedaste en la lista para '.($raffle?->title ?? 'la próxima rifa').'. Te avisaremos por este chat.',
+            [self::BUY_BUTTON, self::MENU_BUTTON],
         );
-
-        $raffles = $this->botRaffles->getActiveRaffles();
-
-        if ($raffles->isEmpty()) {
-            return $base;
-        }
-
-        $summary = $raffles
-            ->map(fn (Raffle $raffle): string => "- {$raffle->title}: ".$this->formatRaffleDrawDate($raffle).' | '.$this->formatLotteryReference($raffle))
-            ->implode(PHP_EOL);
-
-        return $base.PHP_EOL.PHP_EOL.'Rifas activas actuales:'.PHP_EOL.$summary;
     }
 
     public function formatMoneyWithoutDecimals(mixed $amount): string
@@ -612,7 +560,7 @@ class BotMessages
         $raffles = $this->botRaffles->getActiveRaffles();
 
         if ($raffles->isEmpty()) {
-            return 'Ahora mismo no tenemos una rifa activa disponible.';
+            return $this->renderNoActiveRaffle();
         }
 
         if ($raffles->count() === 1) {

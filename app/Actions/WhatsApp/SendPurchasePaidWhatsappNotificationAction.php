@@ -2,6 +2,7 @@
 
 namespace App\Actions\WhatsApp;
 
+use App\Actions\WhatsApp\Bot\BotMessages;
 use App\Models\ContentEntry;
 use App\Models\Purchase;
 use App\Support\WhatsAppReply;
@@ -10,6 +11,8 @@ use Illuminate\Support\Str;
 
 class SendPurchasePaidWhatsappNotificationAction
 {
+    private const BODY = 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue exitoso. Tu boleto es el {ticket_code}.';
+
     public function __construct(
         protected QueueOutboundWhatsappMessageAction $queueOutboundWhatsappMessageAction,
     ) {
@@ -39,16 +42,7 @@ class SendPurchasePaidWhatsappNotificationAction
             'ticket_url' => $purchase->ticket?->public_url ?: '',
         ];
 
-        $bodyText = $this->renderTemplate($contentEntry?->body_text, $variables)
-            ?: (function () use ($variables): string {
-                $base = "Hola {$variables['customer_name']}, tu pago para {$variables['raffle_title']} fue aprobado. ";
-                if (filled($variables['ticket_url'] ?? null)) {
-                    $base .= "Puedes ver tu boleto aquí: {$variables['ticket_url']} ";
-                }
-                $base .= 'Cualquier novedad te la comunicaremos por este medio. Gracias por participar.';
-
-                return $base;
-            })();
+        $bodyText = $this->renderTemplate($contentEntry?->body_text ?: self::BODY, $variables);
 
         if ($this->shouldUseTemplateBridge($purchase) && $contentEntry !== null && $contentEntry->type === 'template_bridge') {
             $payloadJson = [
@@ -88,36 +82,34 @@ class SendPurchasePaidWhatsappNotificationAction
             return;
         }
 
-        $buttons = [];
-        if (filled($variables['ticket_url'] ?? null)) {
-            $buttons[] = ['id' => 'view_ticket:'.$purchase->ticket->id, 'title' => 'Ver boleto'];
-        }
-        $buttons[] = ['id' => 'paid_menu', 'title' => 'Menú'];
+        $reply = WhatsAppReply::make($bodyText, [
+            ...($purchase->ticket !== null ? [['id' => 'view_ticket:'.$purchase->ticket->id, 'title' => 'Ver boleto']] : []),
+            BotMessages::LEGAL_BUTTON,
+            BotMessages::MENU_BUTTON,
+        ]);
 
-        if ($buttons !== []) {
-            $reply = WhatsAppReply::make($bodyText, $buttons);
-            $this->queueOutboundWhatsappMessageAction->execute(
-                customer: $purchase->customer,
-                messageType: 'interactive',
-                bodyText: $bodyText,
-                payloadJson: [
-                    'interactive' => $reply->toInteractiveMetaPayload(),
-                    'interactive_buttons' => $reply->buttons,
-                    'ticket_id' => $purchase->ticket?->id,
-                ],
-            );
+        $this->queueReply($purchase, $reply);
+    }
 
-            return;
-        }
+    /**
+     * Pago aprobado pero falta el nombre o la cédula: se confirma el pago y se piden.
+     */
+    public function askForData(Purchase $purchase, string $prompt): void
+    {
+        $raffleTitle = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'tu rifa';
 
+        $this->queueReply($purchase, WhatsAppReply::make(
+            "Tu pago para la rifa {$raffleTitle} fue exitoso.".PHP_EOL.PHP_EOL.$prompt,
+        ));
+    }
+
+    protected function queueReply(Purchase $purchase, WhatsAppReply $reply): void
+    {
         $this->queueOutboundWhatsappMessageAction->execute(
             customer: $purchase->customer,
-            messageType: 'text',
-            bodyText: $bodyText,
-            payloadJson: [
-                'text' => ['body' => $bodyText],
-                'ticket_id' => $purchase->ticket?->id,
-            ],
+            messageType: $reply->isInteractive() ? 'interactive' : 'text',
+            bodyText: $reply->messageBody(),
+            payloadJson: $reply->toMessagePayload() + ['ticket_id' => $purchase->ticket?->id],
         );
     }
 

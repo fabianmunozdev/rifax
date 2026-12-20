@@ -59,7 +59,7 @@ class QueueUpcomingRaffleAnnouncementTest extends TestCase
         $this->assertDatabaseHas('whatsapp_messages', [
             'customer_id' => $eligibleCustomer->id,
             'direction' => 'outbound',
-            'message_type' => 'text',
+            'message_type' => 'interactive',
         ]);
         $this->assertDatabaseMissing('whatsapp_messages', [
             'customer_id' => $excludedCustomer->id,

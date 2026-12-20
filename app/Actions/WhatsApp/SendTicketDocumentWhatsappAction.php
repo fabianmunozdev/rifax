@@ -61,8 +61,6 @@ class SendTicketDocumentWhatsappAction
             return false;
         }
 
-        $raffleTitle = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'tu rifa';
-        $caption = 'Tu boleto para '.$raffleTitle.' ya está disponible.';
         $extension = pathinfo($purchase->ticket->image_path, PATHINFO_EXTENSION) ?: 'png';
         $filename = 'ticket-'.$purchase->ticket->code.'.'.$extension;
 
@@ -77,12 +75,10 @@ class SendTicketDocumentWhatsappAction
         $this->queueOutboundWhatsappMessageAction->execute(
             customer: $purchase->customer,
             messageType: 'document',
-            bodyText: $caption,
             payloadJson: [
                 'document' => [
                     'link' => $publicDocumentUrl,
                     'filename' => $filename,
-                    'caption' => $caption,
                 ],
                 'ticket_id' => $purchase->ticket->id,
             ],

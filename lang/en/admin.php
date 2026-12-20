@@ -16,6 +16,7 @@ return [
         'groups' => [
             'attention' => 'Daily work',
             'sales' => 'Raffles & sales',
+            'reports' => 'Reports',
             'whatsapp' => 'WhatsApp',
             'configuration' => 'Configuration',
             'access_control' => 'Access Control',

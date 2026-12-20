@@ -188,10 +188,10 @@ class PaymentConversationTest extends TestCase
         $this->ticketFor($this->customer);
         $this->state(['status' => 'purchase_paid']);
 
-        $reply = $this->button('view_ticket:'.$ticket->id)->json('responses.0.reply');
+        $response = $this->button('view_ticket:'.$ticket->id);
 
-        $this->assertStringContainsString('Este es tu boleto', $reply);
-        $this->assertStringContainsString($ticket->public_url, $reply);
+        $this->assertStringContainsString('Este es tu boleto', $response->json('responses.0.reply'));
+        $this->assertSame($ticket->public_url, $response->json('responses.0.reply_link.url'));
         $this->assertSame($ticket->id, data_get($this->outbound()->where('message_type', 'document')->sole()->payload_json, 'ticket_id'));
     }
 
@@ -202,8 +202,10 @@ class PaymentConversationTest extends TestCase
         $this->state(['status' => 'purchase_paid']);
 
         foreach ([$this->button('view_ticket:paid'), $this->text('ver mi boleto')] as $response) {
-            $this->assertStringContainsString($first->public_url, $response->json('responses.0.reply'));
-            $this->assertStringContainsString($second->public_url, $response->json('responses.0.reply'));
+            $this->assertSame(
+                ['view_ticket:'.$second->id, 'view_ticket:'.$first->id],
+                array_column($response->json('responses.0.reply_buttons'), 'id'),
+            );
         }
     }
 

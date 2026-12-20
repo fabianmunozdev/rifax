@@ -41,7 +41,7 @@ class AuthenticateWebhookPostTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('processed', true)
-            ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
     }
 
     public function test_it_rejects_the_post_webhook_when_the_signature_header_is_missing(): void

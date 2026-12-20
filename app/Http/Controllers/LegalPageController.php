@@ -22,4 +22,18 @@ class LegalPageController extends Controller
             'body' => $page->renderBody($company),
         ]);
     }
+
+    /**
+     * Los dos documentos en una sola dirección: el bot solo puede poner un botón con enlace por mensaje.
+     */
+    public function index(): View
+    {
+        return view('legal.index', [
+            'company' => CompanySetting::query()->first(),
+            'pages' => collect([LegalPage::TERMS, LegalPage::PRIVACY])
+                ->map(fn (string $slug): ?LegalPage => LegalPage::findPublished($slug))
+                ->filter()
+                ->values(),
+        ]);
+    }
 }

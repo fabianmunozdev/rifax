@@ -12,6 +12,7 @@ enum AdminNavigationGroup: string implements HasLabel
 {
     case Attention = 'attention';
     case Sales = 'sales';
+    case Reports = 'reports';
     case WhatsApp = 'whatsapp';
     case Configuration = 'configuration';
     case AccessControl = 'access_control';

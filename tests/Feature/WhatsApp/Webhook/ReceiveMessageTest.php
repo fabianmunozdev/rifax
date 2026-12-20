@@ -43,21 +43,21 @@ class ReceiveMessageTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('processed', true)
-            ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
         $this->assertDatabaseHas('customers', [
             'phone' => '+573001112233',
         ]);
 
         $this->assertDatabaseHas('conversation_states', [
-            'status' => 'purchase_select_raffle',
+            'status' => 'purchase_enter_quantity',
             'current_raffle_id' => $raffle->id,
         ]);
 
         $this->assertStringContainsString('Rifa Principal', $response->json('responses.0.reply'));
     }
 
-    public function test_it_requires_privacy_consent_and_identity_before_starting_a_purchase(): void
+    public function test_a_new_customer_goes_straight_to_the_quantity_without_giving_data(): void
     {
         // La rifa sortea el 5 de agosto de 2026: el escenario ocurre antes de esa fecha.
         $this->travelTo(now()->setDate(2026, 7, 20)->setTime(10, 0));
@@ -77,73 +77,14 @@ class ReceiveMessageTest extends TestCase
         $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'));
 
         $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
-        $this->assertStringContainsString('Responde ACEPTO o NO ACEPTO', $response->json('responses.0.reply'));
-        $this->assertNotEmpty($response->json('responses.0.reply_buttons'));
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
-
-        $this->assertDatabaseHas('customers', [
-            'phone' => '+573001112233',
-        ]);
-
-        $customer = Customer::query()->where('phone', '+573001112233')->firstOrFail();
-        $this->assertNotNull($customer->accepted_privacy_at);
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'Juan Perez'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_document');
-
-        $customer->refresh();
-        $this->assertSame('Juan Perez', $customer->name);
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '123.456.789'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
-
-        $customer->refresh();
-        $this->assertSame('123456789', $customer->document_number);
-        $this->assertStringContainsString('Rifa Onboarding', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Valor por número: $4.000', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Loteria Bogota sorteo #123123', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Fecha: 5 de Agosto de 2026 a las 10:00 PM', $response->json('responses.0.reply'));
-    }
-
-    public function test_it_requests_name_after_privacy_acceptance_even_if_whatsapp_profile_name_exists(): void
-    {
-        $raffle = Raffle::factory()->published()->create([
-            'title' => 'Rifa Perfil',
-        ]);
-
-        RaffleNumber::factory()->for($raffle)->count(3)->create();
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload(
-            '573001112233',
-            '1',
-            'wamid.profile-start',
-            'FabianM',
-        ));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload(
-            '573001112233',
-            '1',
-            'wamid.profile-consent',
-            'FabianM',
-        ));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
-
-        $this->assertStringContainsString('nombre completo', strtolower($response->json('responses.0.reply')));
+        $reply = $response->json('responses.0.reply');
+        $this->assertStringContainsString('Rifa Onboarding', $reply);
+        $this->assertStringContainsString('Valor por número: $4.000', $reply);
+        $this->assertStringContainsString('Loteria Bogota sorteo #123123', $reply);
+        $this->assertStringContainsString('Fecha: 5 de Agosto de 2026 a las 10:00 PM', $reply);
+        $this->assertSame(['1', '2', '3'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
     public function test_it_is_idempotent_when_meta_retries_the_same_inbound_message(): void
@@ -161,7 +102,7 @@ class ReceiveMessageTest extends TestCase
         ));
 
         $firstResponse->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
         $secondResponse = $this->postSignedWhatsappWebhook($this->textPayload(
             '573001112233',
@@ -170,14 +111,14 @@ class ReceiveMessageTest extends TestCase
         ));
 
         $secondResponse->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent')
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity')
             ->assertJsonPath('responses.0.reply', $firstResponse->json('responses.0.reply'));
 
         $this->assertSame(1, WhatsappMessage::query()->where('direction', 'inbound')->count());
         $this->assertSame(1, WhatsappMessage::query()->where('direction', 'outbound')->count());
     }
 
-    public function test_it_requires_onboarding_before_consuming_a_picker_intent_token(): void
+    public function test_a_new_customer_reserves_with_a_picker_token_without_giving_data(): void
     {
         $raffle = Raffle::factory()->published()->create([
             'title' => 'Rifa Picker Onboarding',
@@ -200,17 +141,6 @@ class ReceiveMessageTest extends TestCase
         $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'PICKER PICKERONB1'));
 
         $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
-
-        $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'Cliente Onboarding'));
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '900111222'));
-
-        $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_payment_instructions');
 
         $this->assertDatabaseHas('purchase_numbers', [
@@ -221,39 +151,13 @@ class ReceiveMessageTest extends TestCase
         ]);
     }
 
-    public function test_it_returns_to_the_main_menu_after_onboarding_when_there_are_no_active_raffles(): void
+    public function test_without_active_raffles_it_offers_the_upcoming_one(): void
     {
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
-
-        $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'))
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
-
-        $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'Juan Perez'))
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_document');
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '123456789'));
-
-        $response->assertOk()
+        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '1'))
             ->assertJsonPath('responses.0.conversation_status', 'main_menu');
 
-        $this->assertStringContainsString('no tenemos una rifa activa disponible', strtolower($response->json('responses.0.reply')));
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'hola'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'main_menu');
-
-        $this->assertStringContainsString('Estas son tus opciones', $response->json('responses.0.reply'));
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '2'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'main_menu');
-
-        $this->assertStringNotContainsString('cedula', strtolower($response->json('responses.0.reply')));
+        $this->assertStringContainsString('no tenemos una rifa a la venta', $response->json('responses.0.reply'));
+        $this->assertSame(['Próxima rifa', 'Menú'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
     public function test_it_recovers_stale_completed_onboarding_states_before_processing_menu_options(): void
@@ -319,8 +223,8 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
-        $this->assertStringContainsString('Lo siento, la cantidad mínima para esta rifa es 3 número(s).', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Intentémoslo de nuevo. ¿Cuántos números deseas comprar?', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('La cantidad mínima para esta rifa es 3.', $response->json('responses.0.reply'));
+        $this->assertSame(['3', '4', '5'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
     public function test_it_requires_a_numeric_quantity_before_continuing(): void
@@ -418,7 +322,8 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_select_numbers');
 
-        $this->assertStringContainsString('/rifa/rifa-visual?quantity=2&source=whatsapp_manual_prompt', $response->json('responses.0.reply'));
+        $this->assertStringNotContainsString('http', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('/rifa/rifa-visual?quantity=2&source=whatsapp_manual_prompt', $response->json('responses.0.reply_link.url'));
     }
 
     public function test_it_consumes_a_picker_intent_token_and_reserves_the_selected_numbers(): void
@@ -884,8 +789,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'main_menu');
 
-        $this->assertStringContainsString('tu compra anterior ya fue aprobada', strtolower($response->json('responses.0.reply')));
-        $this->assertStringContainsString('estas son tus opciones', strtolower($response->json('responses.0.reply')));
+        $this->assertSame(['Comprar boletos', 'Menú'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
     public function test_comprar_from_a_paid_purchase_reopens_the_purchase_flow(): void
@@ -913,12 +817,12 @@ class ReceiveMessageTest extends TestCase
         $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'comprar'));
 
         $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
         $this->assertStringContainsString('Rifa Recompra', $response->json('responses.0.reply'));
         $this->assertDatabaseHas('conversation_states', [
             'customer_id' => $customer->id,
-            'status' => 'purchase_select_raffle',
+            'status' => 'purchase_enter_quantity',
             'current_raffle_id' => $raffle->id,
             'purchase_id' => null,
         ]);
@@ -949,7 +853,7 @@ class ReceiveMessageTest extends TestCase
         $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', 'quiero comprar'));
 
         $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
         $this->assertStringContainsString('Rifa Reingreso Natural', $response->json('responses.0.reply'));
     }
@@ -978,8 +882,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'main_menu');
 
-        $this->assertStringContainsString('tu compra anterior ya terminó', strtolower($response->json('responses.0.reply')));
-        $this->assertStringContainsString('estas son tus opciones', strtolower($response->json('responses.0.reply')));
+        $this->assertSame(['Comprar boletos', 'Menú'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
     public function test_it_lists_multiple_published_raffles_before_choosing_one(): void
@@ -1009,7 +912,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
 
-        $this->assertStringContainsString('varias rifas activas', strtolower($response->json('responses.0.reply')));
+        $this->assertStringContainsString('en cuál rifa', mb_strtolower($response->json('responses.0.reply')));
         $this->assertStringContainsString('Rifa Uno', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Rifa Dos', $response->json('responses.0.reply'));
 
@@ -1050,38 +953,12 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
-        $this->assertStringContainsString('¿Cuántos números deseas comprar?', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('¿Cuántos números quieres?', $response->json('responses.0.reply'));
         $this->assertDatabaseHas('conversation_states', [
             'customer_id' => $customer->id,
             'status' => 'purchase_enter_quantity',
             'current_raffle_id' => $secondRaffle->id,
         ]);
-    }
-
-    public function test_available_numbers_lists_all_active_raffles_when_more_than_one_is_published(): void
-    {
-        $firstRaffle = Raffle::factory()->published()->create([
-            'title' => 'Rifa Disponible Uno',
-        ]);
-
-        $secondRaffle = Raffle::factory()->published()->create([
-            'title' => 'Rifa Disponible Dos',
-        ]);
-
-        RaffleNumber::factory()->for($firstRaffle)->create(['number' => '0001', 'status' => 'available']);
-        RaffleNumber::factory()->for($firstRaffle)->create(['number' => '0002', 'status' => 'paid']);
-        RaffleNumber::factory()->for($secondRaffle)->create(['number' => '0003', 'status' => 'available']);
-        RaffleNumber::factory()->for($secondRaffle)->create(['number' => '0004', 'status' => 'available']);
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '2'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'main_menu');
-
-        $this->assertStringContainsString('Rifa Disponible Uno', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Rifa Disponible Dos', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('1 número(s) disponibles', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('2 número(s) disponibles', $response->json('responses.0.reply'));
     }
 
     public function test_statistics_lists_all_active_raffles_when_more_than_one_is_published(): void
@@ -1110,36 +987,8 @@ class ReceiveMessageTest extends TestCase
 
         $this->assertStringContainsString('Rifa Stats Uno', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Rifa Stats Dos', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Vendidos: 1', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Vendidos: 2', $response->json('responses.0.reply'));
-    }
-
-    public function test_upcoming_raffles_lists_all_active_raffles_when_more_than_one_is_published(): void
-    {
-        Raffle::factory()->published()->create([
-            'title' => 'Rifa Agenda Uno',
-            'draw_date' => now()->addDays(3)->toDateString(),
-            'draw_time' => '17:00:00',
-            'lottery_name' => 'Loteria Uno',
-            'lottery_draw_number' => '3001',
-        ]);
-
-        Raffle::factory()->published()->create([
-            'title' => 'Rifa Agenda Dos',
-            'draw_date' => now()->addDays(4)->toDateString(),
-            'draw_time' => '19:00:00',
-            'lottery_name' => 'Loteria Dos',
-            'lottery_draw_number' => '3002',
-        ]);
-
-        $response = $this->postSignedWhatsappWebhook($this->textPayload('573001112233', '5'));
-
-        $response->assertOk()
-            ->assertJsonPath('responses.0.conversation_status', 'main_menu');
-
-        $this->assertStringContainsString('Rifas activas actuales', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Rifa Agenda Uno', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Rifa Agenda Dos', $response->json('responses.0.reply'));
+        $this->assertStringNotContainsString('Vendidos', $response->json('responses.0.reply'));
+        $this->assertStringNotContainsString('isponibles', $response->json('responses.0.reply'));
     }
 
     public function test_draw_date_shortcut_lists_all_active_raffles_when_more_than_one_is_published_and_no_raffle_is_selected(): void

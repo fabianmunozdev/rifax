@@ -6,8 +6,8 @@ use App\Livewire\ConversationChat;
 use App\Models\ConversationState;
 use App\Models\Customer;
 use App\Models\PrivacyConsent;
+use App\Models\Purchase;
 use App\Models\Raffle;
-use App\Models\RaffleNumber;
 use App\Models\User;
 use App\Models\WhatsappMessage;
 use App\Services\WhatsApp\WhatsappProvider;
@@ -34,16 +34,29 @@ class ConsentAndMediaTest extends TestCase
         $this->app->forgetInstance(WhatsappProvider::class);
     }
 
-    public function test_accepting_privacy_stores_full_evidence(): void
+    /**
+     * Cliente nuevo con su comprobante ya enviado: el bot le acaba de pedir el nombre.
+     */
+    protected function sendProofAsNewCustomer(): void
     {
-        $raffle = Raffle::factory()->published()->create();
-        RaffleNumber::factory()->for($raffle)->count(3)->create();
+        Storage::fake('local');
+        Http::fake();
+        $this->postSignedWhatsappWebhook($this->payload(['type' => 'text', 'text' => ['body' => 'hola']]))->assertOk();
+        $customer = Customer::query()->sole();
+        $purchase = Purchase::factory()->for($customer)->for(Raffle::factory()->published()->create())
+            ->create(['status' => 'reserved', 'reserved_until' => now()->addMinutes(15)]);
+        ConversationState::query()->update(['status' => 'purchase_payment_instructions', 'purchase_id' => $purchase->id]);
 
-        $this->postSignedWhatsappWebhook($this->payload(['type' => 'text', 'text' => ['body' => '1']]))
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_privacy_consent');
+        $this->postSignedWhatsappWebhook($this->payload(['type' => 'image', 'image' => ['id' => 'PROOF', 'mime_type' => 'image/jpeg']]))
+            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
+    }
+
+    public function test_sending_the_name_stores_full_evidence_of_the_consent(): void
+    {
+        $this->sendProofAsNewCustomer();
 
         $this->postSignedWhatsappWebhook($this->payload(
-            ['id' => 'wamid.CONSENT1', 'timestamp' => '1797400000', 'type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => 'privacy_accept', 'title' => 'Aceptar']]],
+            ['id' => 'wamid.CONSENT1', 'timestamp' => '1797400000', 'type' => 'text', 'text' => ['body' => 'Ana Pérez']],
         ))->assertOk();
 
         $consent = PrivacyConsent::query()->sole();
@@ -52,12 +65,12 @@ class ConsentAndMediaTest extends TestCase
         $this->assertSame(PrivacyConsent::DECISION_ACCEPTED, $consent->decision);
         $this->assertSame('whatsapp', $consent->channel);
         $this->assertSame('wamid.CONSENT1', $consent->provider_message_id);
-        $this->assertSame('ACEPTO', $consent->response_text);
+        $this->assertSame('Ana Pérez', $consent->response_text);
         $this->assertSame('CO.555', $consent->wa_user_id);
         $this->assertSame('+573001112233', $consent->wa_phone);
         $this->assertSame(1797400000, $consent->provider_timestamp->timestamp);
         $this->assertTrue($consent->signature_verified);
-        $this->assertStringContainsString('tratamiento de datos', (string) $consent->prompt_text);
+        $this->assertStringContainsString('autorizas su tratamiento', (string) $consent->prompt_text);
         // El enlace va en el menú, no aquí; pero se indica dónde consultar la política.
         $this->assertStringNotContainsString('http', (string) $consent->prompt_text);
         $this->assertStringContainsString('en el menú, opción 6', (string) $consent->prompt_text);
@@ -67,10 +80,7 @@ class ConsentAndMediaTest extends TestCase
 
     public function test_rejecting_privacy_is_also_recorded_and_evidence_is_immutable(): void
     {
-        $raffle = Raffle::factory()->published()->create();
-        RaffleNumber::factory()->for($raffle)->count(3)->create();
-
-        $this->postSignedWhatsappWebhook($this->payload(['type' => 'text', 'text' => ['body' => '1']]));
+        $this->sendProofAsNewCustomer();
         $this->postSignedWhatsappWebhook($this->payload(['type' => 'text', 'text' => ['body' => 'no acepto']]));
 
         $consent = PrivacyConsent::query()->sole();

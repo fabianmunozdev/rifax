@@ -215,8 +215,8 @@
                     <dd>Sorteo principal{{ $featuredLottery !== '' ? ', ' . $featuredLottery : '' }}</dd>
                 </div>
                 <div>
-                    <dt class="num">{{ $count($featuredRaffle->available_numbers_count) }}</dt>
-                    <dd>Disponibles de {{ $count($featuredRaffle->numbers_count) }}</dd>
+                    <dt class="num">{{ $featuredRaffle->normalizedNumberDigits() }} cifras</dt>
+                    <dd>Cada número de la rifa</dd>
                 </div>
                 <div>
                     <dt class="num">{{ $earlyCount > 0 ? $earlyCount : $timeout . ' min' }}</dt>
@@ -423,13 +423,6 @@
                                         {{ $draw ? 'Sorteo el ' . $draw : 'Fecha de sorteo pendiente de configuración.' }}@if ($lotteryFor($raffle) !== ''), {{ $lotteryFor($raffle) }}@endif.
                                         @if ($drawIso($raffle))
                                             <span data-countdown data-draw-at="{{ $drawIso($raffle) }}">Faltan <span data-countdown-text>…</span>.</span>
-                                        @endif
-                                    </p>
-                                    <p class="me-raffle-status num">
-                                        @if ($raffle->available_numbers_count <= 25)
-                                            Últimos {{ $count($raffle->available_numbers_count) }} disponibles
-                                        @else
-                                            Quedan {{ $count($raffle->available_numbers_count) }} de {{ $count($raffle->numbers_count) }}
                                         @endif
                                     </p>
                                     <div class="me-raffle-actions">

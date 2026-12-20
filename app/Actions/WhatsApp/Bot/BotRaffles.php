@@ -49,6 +49,19 @@ class BotRaffles
             ->values();
     }
 
+    /**
+     * La próxima rifa es el borrador con la fecha de sorteo más cercana.
+     */
+    public function getUpcomingRaffle(): ?Raffle
+    {
+        return Raffle::query()
+            ->where('status', 'draft')
+            ->whereDate('draw_date', '>=', now()->toDateString())
+            ->orderBy('draw_date')
+            ->orderBy('id')
+            ->first();
+    }
+
     public function getConversationRaffle(ConversationState $state): ?Raffle
     {
         return $state->currentRaffle ?: $this->getActiveRaffle();

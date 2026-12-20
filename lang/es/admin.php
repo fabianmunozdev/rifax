@@ -16,6 +16,7 @@ return [
         'groups' => [
             'attention' => 'Atención diaria',
             'sales' => 'Rifas y ventas',
+            'reports' => 'Consultas',
             'whatsapp' => 'WhatsApp',
             'configuration' => 'Configuración',
             'access_control' => 'Control de acceso',

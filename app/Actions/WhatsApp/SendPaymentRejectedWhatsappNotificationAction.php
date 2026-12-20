@@ -15,9 +15,9 @@ class SendPaymentRejectedWhatsappNotificationAction
     /** Largo máximo del motivo: el mismo del campo del panel. */
     public const REASON_MAX_LENGTH = 500;
 
-    private const BODY = "Hola {customer_name}, revisamos tu comprobante para la rifa {raffle_title} y no pudimos aprobar el pago.\n\nMotivo: {reason}\n\nEnvía una foto o PDF del nuevo comprobante por este chat lo antes posible para conservar tus números.";
+    private const BODY = "Hola {customer_name}, revisamos tu comprobante para la rifa {raffle_title} y no pudimos verificar el pago.\n\nMotivo: {reason}\n\nEnvía una foto o PDF del nuevo comprobante por este chat lo antes posible para conservar tus números.";
 
-    private const BODY_DRAW_STARTED = "Hola {customer_name}, revisamos tu comprobante para la rifa {raffle_title} y no pudimos aprobar el pago.\n\nMotivo: {reason}\n\nEl sorteo ya comenzó, así que no podemos recibir otro comprobante para esta rifa. Si tienes dudas, escribe ASESOR.";
+    private const BODY_DRAW_STARTED = "Hola {customer_name}, revisamos tu comprobante para la rifa {raffle_title} y no pudimos verificar el pago.\n\nMotivo: {reason}\n\nEl sorteo ya comenzó, así que no podemos recibir otro comprobante para esta rifa. Si tienes dudas, escribe ASESOR.";
 
     public function __construct(
         protected QueueOperationalCampaignWhatsappAction $queueOperationalCampaignWhatsappAction,
