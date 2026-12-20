@@ -342,7 +342,9 @@ class BotMessages
                 ->title()
                 ->toString();
 
-            $lines[] = "{$label}: {$normalizedValue}";
+            // Cuentas, llaves y teléfonos a los que se paga.
+            $isAccount = strlen((string) preg_replace('/\D/', '', $normalizedValue)) >= 5;
+            $lines[] = $label.': '.($isAccount ? $this->bold($normalizedValue) : $normalizedValue);
         }
 
         if ($instructions !== '') {

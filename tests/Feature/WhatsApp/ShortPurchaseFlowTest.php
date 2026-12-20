@@ -129,7 +129,7 @@ class ShortPurchaseFlowTest extends TestCase
         $this->app->forgetInstance(WhatsappProvider::class);
         Http::fake(['*' => Http::response(['messages' => [['id' => 'wamid.OUT']]])]);
         CompanySetting::query()->create(['trade_name' => 'Mega Elite', 'whatsapp_bot_phone' => '+573222258582']);
-        PaymentMethod::query()->create(['name' => 'Nequi', 'slug' => 'nequi', 'account_reference' => '300 000 0000', 'status' => 'active', 'is_visible' => true]);
+        PaymentMethod::query()->create(['name' => 'Nequi', 'slug' => 'nequi', 'account_reference' => '300 000 0000', 'details_json' => ['numero' => '3001234567', 'banco' => 'Demo'], 'status' => 'active', 'is_visible' => true]);
 
         $customer = Customer::query()->sole();
         $url = app(BotMessages::class)->renderNumberSelectionPrompt($this->raffle, 2, $customer)->link['url'];
@@ -148,6 +148,8 @@ class ShortPurchaseFlowTest extends TestCase
         $this->assertStringContainsString('Código de tu compra: PUR-'.$purchase->id, $message->body_text);
         $this->assertStringContainsString('*1. Nequi*', $message->body_text);
         $this->assertStringContainsString('Número de cuenta: *300 000 0000*', $message->body_text);
+        $this->assertStringContainsString('Numero: *3001234567*', $message->body_text);
+        $this->assertStringContainsString('Banco: Demo', $message->body_text);
         $this->assertSame('purchase_payment_instructions', ConversationState::query()->sole()->status);
         $this->assertStringNotContainsString($query['pt'], (string) json_encode(RafflePickerIntent::query()->sole()->metadata_json));
 
