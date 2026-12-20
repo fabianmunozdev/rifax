@@ -174,12 +174,9 @@ class BotMessages
             'quantity' => $quantity,
             'source' => 'whatsapp_manual_prompt',
         ];
-        if ($customer instanceof Customer && ($customer->phone !== null || $customer->wa_id !== null)) {
-            try {
-                $query['pt'] = PickerAuthToken::generate($customer);
-            } catch (\Throwable) {
-                unset($query['pt']);
-            }
+        // También sin teléfono: quien usa nombre de usuario en WhatsApp solo tiene su identificador de Meta.
+        if ($customer instanceof Customer) {
+            $query['pt'] = PickerAuthToken::generate($customer);
         }
         $pickerUrl = route('raffles.number-picker', $query);
 
@@ -203,7 +200,8 @@ class BotMessages
         $paymentInstructions = $this->renderPaymentInstructionsList($purchase);
 
         $message = 'Listo. Tu reserva fue creada correctamente.'.PHP_EOL.PHP_EOL
-            .'Números reservados: '.$reservedNumbers.PHP_EOL
+            .'Números reservados: '.$this->bold($reservedNumbers).PHP_EOL
+            .'Código de tu compra: '.$purchase->referenceCode().PHP_EOL
             .'Total a pagar: '.$this->formatMoneyWithoutDecimals($purchase->total_amount).PHP_EOL
             .$this->renderReservationWindowMessage($purchase);
 
@@ -218,6 +216,14 @@ class BotMessages
             .'Al pagar aceptas los términos y el tratamiento de tus datos. Consúltalos en el menú, opción 6.';
 
         return WhatsAppReply::make($body, []);
+    }
+
+    /**
+     * Negrita de WhatsApp: *texto*. Un asterisco dentro del texto la rompería.
+     */
+    protected function bold(string $text): string
+    {
+        return '*'.trim(str_replace('*', '', $text)).'*';
     }
 
     public function renderReservationWindowMessage(Purchase $purchase): WhatsAppReply|string
@@ -309,10 +315,10 @@ class BotMessages
 
         if ($index !== null) {
             $lines[] = $name !== ''
-                ? "{$index}. {$name}"
-                : "{$index}. Método de pago";
+                ? $this->bold("{$index}. {$name}")
+                : $this->bold("{$index}. Método de pago");
         } elseif ($name !== '') {
-            $lines[] = $name;
+            $lines[] = $this->bold($name);
         }
 
         if ($accountHolder !== '') {
@@ -320,7 +326,7 @@ class BotMessages
         }
 
         if ($accountReference !== '') {
-            $lines[] = "Número de cuenta: {$accountReference}";
+            $lines[] = 'Número de cuenta: '.$this->bold($accountReference);
         }
 
         foreach ($details as $key => $value) {
@@ -336,7 +342,9 @@ class BotMessages
                 ->title()
                 ->toString();
 
-            $lines[] = "{$label}: {$normalizedValue}";
+            // Cuentas, llaves y teléfonos a los que se paga.
+            $isAccount = strlen((string) preg_replace('/\D/', '', $normalizedValue)) >= 5;
+            $lines[] = $label.': '.($isAccount ? $this->bold($normalizedValue) : $normalizedValue);
         }
 
         if ($instructions !== '') {

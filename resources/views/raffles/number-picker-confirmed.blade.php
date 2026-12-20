@@ -10,8 +10,7 @@
         $accent = preg_match('/^#[0-9a-f]{6}$/i', (string) $company?->primary_color) ? $company->primary_color : '#bfb21a';
         [$r, $g, $b] = sscanf($accent, '#%02x%02x%02x');
         $accentInk = ((0.2126 * $r + 0.7152 * $g + 0.0722 * $b) / 255) > 0.55 ? '#181715' : '#f4f4f0';
-        $showCountdown = (! ($requiresOnboarding ?? false))
-            && isset($reservedUntilIso) && is_string($reservedUntilIso) && $reservedUntilIso !== '';
+        $showCountdown = isset($reservedUntilIso) && is_string($reservedUntilIso) && $reservedUntilIso !== '';
         $hasWhatsapp = isset($whatsappOpenUrl) && is_string($whatsappOpenUrl) && $whatsappOpenUrl !== '';
     @endphp
     <meta name="theme-color" content="#181715">
@@ -34,16 +33,16 @@
                 <h1 class="head">Tu reserva está confirmada</h1>
                 <p class="lead">
                     Apartamos tus números en {{ $raffle->title }}.
-                    @if ($requiresOnboarding)
-                        Revisa el mensaje que te enviamos por WhatsApp: allí te pedimos unos datos rápidos para terminar tu registro y completar la reserva.
+                    @if ($messageSent)
+                        Ya te enviamos los datos de pago por WhatsApp.
                     @else
-                        Te enviamos la confirmación por WhatsApp. Continúa allí con el pago.
+                        No pudimos enviarte el mensaje. Abre WhatsApp, envía el saludo y te respondemos con los datos de pago.
                     @endif
                 </p>
 
                 @if ($hasWhatsapp)
                     <div class="result-actions" style="margin-top: 1.75rem">
-                        <a class="btn btn-accent cta" href="{{ $whatsappOpenUrl }}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp para continuar</a>
+                        <a class="btn btn-accent cta" id="open-whatsapp" href="{{ $whatsappOpenUrl }}">Abrir WhatsApp para continuar</a>
                     </div>
                 @endif
 
@@ -86,6 +85,19 @@
     </div>
 </main>
 
+@if ($hasWhatsapp && $messageSent)
+    <script>
+        // Vuelve al chat una sola vez: si el cliente regresa a esta página, se queda en ella.
+        (function () {
+            const key = 'wa-opened:' + window.location.search;
+            try {
+                if (sessionStorage.getItem(key)) return;
+                sessionStorage.setItem(key, '1');
+            } catch (_) { return; }
+            setTimeout(() => { window.location.href = document.getElementById('open-whatsapp').href; }, 900);
+        })();
+    </script>
+@endif
 @if ($showCountdown)
     <script>
         (function () {

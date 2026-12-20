@@ -84,7 +84,7 @@
                 </div>
             @elseif (isset($pickerAuthError) && is_string($pickerAuthError) && $pickerAuthError !== '')
                 <div class="notice notice-warn" role="alert">
-                    <p><strong>Enlace de confirmación inválido o expirado</strong></p>
+                    <p><strong>Este enlace ya venció</strong></p>
                     <p>{{ $pickerAuthError }}</p>
                 </div>
             @endif
@@ -143,7 +143,7 @@
                 <p class="picker-bar-count num" id="selection-status">0 seleccionados de {{ $quantity }}</p>
                 <p class="picker-bar-help" id="selection-preview">Aún no has seleccionado números.</p>
                 <p class="picker-bar-help" id="cta-help-text">{{ $hasConfirm
-                    ? 'Confirma tus números y la reserva se crea automáticamente. Recibirás todo por WhatsApp.'
+                    ? 'Al confirmar te llevamos a WhatsApp, donde ya tendrás los datos de pago.'
                     : 'Se abrirá un mensaje de WhatsApp listo para enviar. No necesitas editarlo.' }}</p>
                 <p class="picker-bar-help">Al continuar aceptas los <a class="link" href="{{ route('legal.terms') }}" target="_blank">términos y condiciones</a> y la <a class="link" href="{{ route('legal.privacy') }}" target="_blank">política de datos personales</a>.</p>
                 <p class="feedback" id="selection-feedback" aria-live="polite"></p>
@@ -153,7 +153,7 @@
                data-intent-url="{{ $pickerIntentUrl }}"
                data-confirm-url="{{ $pickerConfirmUrl ?? '' }}"
                data-picker-trace='@json($pickerTrace)'>
-                <span class="cta-label">{{ $hasConfirm ? 'Confirmar mi selección' : 'Continuar compra por WhatsApp' }}</span>
+                <span class="cta-label">{{ $hasConfirm ? 'Confirmar y volver a WhatsApp' : 'Continuar compra por WhatsApp' }}</span>
             </a>
         </div>
     </div>

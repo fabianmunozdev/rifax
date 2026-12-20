@@ -6,22 +6,30 @@ use App\Actions\Payments\ApprovePaymentAction;
 use App\Actions\Purchases\ExpireReservationAction;
 use App\Actions\Tickets\GenerateTicketForPurchaseAction;
 use App\Actions\Tickets\RegenerateTicketAssetsAction;
+use App\Actions\WhatsApp\Bot\BotMessages;
 use App\Filament\Resources\PurchaseAttempts\Pages\ListPurchaseAttempts;
 use App\Filament\Resources\RaffleInterests\Pages\ListRaffleInterests;
 use App\Filament\Support\CsvDownload;
+use App\Models\CompanySetting;
 use App\Models\ConversationState;
 use App\Models\Customer;
+use App\Models\PaymentMethod;
 use App\Models\PrivacyConsent;
 use App\Models\Purchase;
 use App\Models\PurchaseAttempt;
 use App\Models\Raffle;
 use App\Models\RaffleInterest;
 use App\Models\RaffleNumber;
+use App\Models\RafflePickerIntent;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WhatsappMessage;
+use App\Services\WhatsApp\WhatsappProvider;
+use App\Support\PickerAuthToken;
+use App\Support\WhatsAppText;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -107,6 +115,67 @@ class ShortPurchaseFlowTest extends TestCase
         $this->assertSame('purchase_enter_quantity', $refused->json('responses.0.conversation_status'));
 
         $this->assertSame('purchase_choose_mode', $this->text('4')->json('responses.0.conversation_status'));
+    }
+
+    public function test_choosing_on_the_web_sends_the_payment_message_without_a_code(): void
+    {
+        // Cliente con nombre de usuario: WhatsApp no comparte su teléfono.
+        $this->text('comprar');
+        Customer::query()->sole()->forceFill(['phone' => null, 'wa_id' => null, 'wa_user_id' => 'CO.123'])->save();
+        config()->set('services.whatsapp.provider', 'meta');
+        config()->set('services.whatsapp.access_token', 'token');
+        config()->set('services.whatsapp.phone_number_id', '555');
+        config()->set('services.whatsapp.send_enabled', true);
+        $this->app->forgetInstance(WhatsappProvider::class);
+        Http::fake(['*' => Http::response(['messages' => [['id' => 'wamid.OUT']]])]);
+        CompanySetting::query()->create(['trade_name' => 'Mega Elite', 'whatsapp_bot_phone' => '+573222258582']);
+        PaymentMethod::query()->create(['name' => 'Nequi', 'slug' => 'nequi', 'account_reference' => '300 000 0000', 'details_json' => ['numero' => '3001234567', 'banco' => 'Demo'], 'status' => 'active', 'is_visible' => true]);
+
+        $customer = Customer::query()->sole();
+        $url = app(BotMessages::class)->renderNumberSelectionPrompt($this->raffle, 2, $customer)->link['url'];
+        $this->travel(5)->hours();
+        $this->get($url)->assertOk()->assertSee('Confirmar y volver a WhatsApp');
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $confirm = route('raffles.number-picker.confirm', ['raffle' => $this->raffle->slug, 'pt' => $query['pt']]);
+        $response = $this->postJson($confirm, ['quantity' => 2, 'selected_numbers' => ['03', '05'], 'trace' => ['picker_page_url' => $url]])
+            ->assertOk()->assertJsonPath('outbound_sent', true);
+
+        $purchase = Purchase::query()->sole();
+        $message = WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->first();
+        $this->assertSame('sent', $message->status);
+        $this->assertStringContainsString('Números reservados: *03, 05*', $message->body_text);
+        $this->assertStringContainsString('Código de tu compra: PUR-'.$purchase->id, $message->body_text);
+        $this->assertStringContainsString('*1. Nequi*', $message->body_text);
+        $this->assertStringContainsString('Número de cuenta: *300 000 0000*', $message->body_text);
+        $this->assertStringContainsString('Numero: *3001234567*', $message->body_text);
+        $this->assertStringContainsString('Banco: Demo', $message->body_text);
+        $this->assertSame('purchase_payment_instructions', ConversationState::query()->sole()->status);
+        $this->assertStringNotContainsString($query['pt'], (string) json_encode(RafflePickerIntent::query()->sole()->metadata_json));
+
+        $this->get($response->json('redirect_url'))->assertOk()
+            ->assertSee('https://wa.me/573222258582"', false)
+            ->assertSee('Ya te enviamos los datos de pago');
+
+        // Con una compra en curso se explica en la página; no se manda a WhatsApp con un código inútil.
+        $this->postJson($confirm, ['quantity' => 1, 'selected_numbers' => ['01']])
+            ->assertStatus(422)->assertJsonMissingPath('fallback_legacy');
+    }
+
+    public function test_if_the_message_fails_the_page_says_so(): void
+    {
+        CompanySetting::query()->create(['trade_name' => 'Mega Elite', 'whatsapp_bot_phone' => '+573222258582']);
+        $this->text('comprar');
+        $confirm = route('raffles.number-picker.confirm', ['raffle' => $this->raffle->slug, 'pt' => PickerAuthToken::generate(Customer::query()->sole())]);
+
+        $response = $this->postJson($confirm, ['quantity' => 1, 'selected_numbers' => ['01']])->assertOk()->assertJsonPath('outbound_sent', false);
+
+        $this->get($response->json('redirect_url'))->assertOk()->assertSee('No pudimos enviarte el mensaje')->assertSee('wa.me/573222258582?text=Hola', false);
+    }
+
+    public function test_panel_text_shows_bold_and_never_runs_html(): void
+    {
+        $this->assertSame('Número: <strong>07</strong> &lt;b&gt; 2*3*4', WhatsAppText::toHtml('Número: *07* <b> 2*3*4'));
     }
 
     public function test_wrong_quantities_are_refused(): void

@@ -6,14 +6,14 @@ use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Purchase;
 use App\Models\Raffle;
-use App\Models\RaffleNumber;
 use App\Models\RafflePickerIntent;
 use App\Support\PickerAuthToken;
 use App\Support\PickerPurchaseOrchestrator;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -44,7 +44,7 @@ class RaffleNumberPickerController extends Controller
         if ($pickerTokenRaw !== '') {
             $pickerCustomer = PickerAuthToken::verify($pickerTokenRaw);
             if (! $pickerCustomer instanceof Customer) {
-                $pickerAuthError = 'Enlace de confirmación inválido o expirado. Para confirmar tu selección sin escribir al bot, usa el enlace fresco que te enviamos por WhatsApp. Si no lo tienes, puedes continuar abriendo WhatsApp manualmente.';
+                $pickerAuthError = 'Puedes escoger tus números aquí y continuar por WhatsApp, o escribir COMPRAR al bot para recibir un enlace nuevo.';
             }
         }
 
@@ -350,10 +350,8 @@ class RaffleNumberPickerController extends Controller
         } catch (InvalidArgumentException $e) {
             DB::rollBack();
 
-            return response()->json([
-                'message' => $e->getMessage(),
-                'fallback_legacy' => true,
-            ], 422);
+            // El código por WhatsApp fallaría por la misma razón: se explica aquí.
+            return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             DB::rollBack();
             report($e);
@@ -377,7 +375,7 @@ class RaffleNumberPickerController extends Controller
         $outboundSent = (bool) ($result['outbound_sent'] ?? false);
         $outboundError = isset($result['outbound_error']) && is_string($result['outbound_error']) ? $result['outbound_error'] : null;
 
-        $redirect = $this->buildConfirmedRedirectUrl($raffle, $selectedNumbers->all(), $purchase, false);
+        $redirect = $this->buildConfirmedRedirectUrl($raffle, $selectedNumbers->all(), $purchase, $outboundSent);
 
         $body = [
             'ok' => true,
@@ -413,7 +411,7 @@ class RaffleNumberPickerController extends Controller
             'amount' => ['nullable', 'numeric', 'min:0'],
             'unit' => ['nullable', 'numeric', 'min:0'],
             'until' => ['nullable', 'string', 'max:80'],
-            'requires_onboarding' => ['nullable', 'boolean'],
+            'sent' => ['nullable', 'boolean'],
             'ref' => ['nullable', 'string', 'max:64'],
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
@@ -422,17 +420,17 @@ class RaffleNumberPickerController extends Controller
         $company = CompanySetting::query()->first();
         $botPhoneDigits = $this->normalizePhoneDigits($company?->whatsapp_bot_phone);
 
+        // Si el mensaje no salió, el saludo hace que el bot responda con los datos de pago.
+        $messageSent = (bool) ($validated['sent'] ?? true);
         $whatsappOpenUrl = $botPhoneDigits !== null
-            ? 'https://wa.me/'.$botPhoneDigits
+            ? 'https://wa.me/'.$botPhoneDigits.($messageSent ? '' : '?text=Hola')
             : '';
-
-        $requiresOnboarding = (bool) ($validated['requires_onboarding'] ?? false);
 
         $reservedUntilIso = null;
         $reservedUntilAbsolute = null;
-        if (! $requiresOnboarding && isset($validated['until']) && is_string($validated['until']) && $validated['until'] !== '') {
+        if (isset($validated['until']) && is_string($validated['until']) && $validated['until'] !== '') {
             try {
-                $dt = \Illuminate\Support\Carbon::parse($validated['until'])->tz('America/Bogota');
+                $dt = Carbon::parse($validated['until'])->tz('America/Bogota');
                 if ($dt->getTimestamp() > now()->getTimestamp()) {
                     $reservedUntilIso = $dt->toIso8601String();
                     $hour12 = $dt->format('g');
@@ -455,7 +453,7 @@ class RaffleNumberPickerController extends Controller
             'reservedUntilText' => isset($validated['until']) && is_string($validated['until']) ? (string) $validated['until'] : null,
             'reservedUntilIso' => $reservedUntilIso,
             'reservedUntilAbsolute' => $reservedUntilAbsolute,
-            'requiresOnboarding' => $requiresOnboarding,
+            'messageSent' => $messageSent,
             'referenceLabel' => isset($validated['ref']) && is_string($validated['ref']) ? (string) $validated['ref'] : null,
             'whatsappOpenUrl' => $whatsappOpenUrl,
         ]);
@@ -465,11 +463,11 @@ class RaffleNumberPickerController extends Controller
      * @param  list<string>  $numbers
      * @return array{redirect_url:string}
      */
-    protected function buildConfirmedRedirectUrl(Raffle $raffle, array $numbers, ?Purchase $purchase, bool $requiresOnboarding): array
+    protected function buildConfirmedRedirectUrl(Raffle $raffle, array $numbers, ?Purchase $purchase, bool $messageSent): array
     {
         $params = [
             'numbers' => array_values(array_map('strval', $numbers)),
-            'requires_onboarding' => $requiresOnboarding ? '1' : '0',
+            'sent' => $messageSent ? '1' : '0',
         ];
 
         if ($purchase instanceof Purchase && $purchase->exists) {
@@ -483,7 +481,7 @@ class RaffleNumberPickerController extends Controller
                     $params['until'] = $purchase->reserved_until->toIso8601String();
                 }
             }
-            $params['ref'] = 'PUR-'.$purchase->id;
+            $params['ref'] = $purchase->referenceCode();
         }
 
         $customerPhone = $purchase?->customer?->phone;
@@ -534,8 +532,8 @@ class RaffleNumberPickerController extends Controller
     {
         return [
             'source' => $this->normalizePickerSource((string) ($input['source'] ?? $request->query('source', 'picker_direct'))),
-            'referrer_url' => $this->sanitizeNullableString($input['referrer_url'] ?? $request->headers->get('referer')),
-            'picker_page_url' => $this->sanitizeNullableString($input['picker_page_url'] ?? $request->fullUrl()),
+            'referrer_url' => $this->withoutCustomerToken($this->sanitizeNullableString($input['referrer_url'] ?? $request->headers->get('referer'))),
+            'picker_page_url' => $this->withoutCustomerToken($this->sanitizeNullableString($input['picker_page_url'] ?? $request->fullUrl())),
             'utm_source' => $this->sanitizeNullableString($input['utm_source'] ?? $request->query('utm_source')),
             'utm_medium' => $this->sanitizeNullableString($input['utm_medium'] ?? $request->query('utm_medium')),
             'utm_campaign' => $this->sanitizeNullableString($input['utm_campaign'] ?? $request->query('utm_campaign')),
@@ -574,6 +572,14 @@ class RaffleNumberPickerController extends Controller
             ->value();
 
         return $normalized !== '' ? $normalized : 'picker_direct';
+    }
+
+    /**
+     * El enlace personal del cliente no se guarda con la compra.
+     */
+    protected function withoutCustomerToken(?string $url): ?string
+    {
+        return $url === null ? null : preg_replace('/([?&])pt=[^&#]*/', '$1', $url);
     }
 
     protected function sanitizeNullableString(mixed $value): ?string
