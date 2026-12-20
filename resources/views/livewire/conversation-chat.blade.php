@@ -141,7 +141,7 @@
                 @endif
 
                 @if (filled($message->body_text))
-                    <span class="rfx-msg__text" @if ($type === 'reaction') style="font-size: 1.6rem" @endif>{{ $message->body_text }}</span>
+                    <span class="rfx-msg__text" @if ($type === 'reaction') style="font-size: 1.6rem" @endif>{!! \App\Support\WhatsAppText::toHtml($message->body_text) !!}</span>
                 @elseif (in_array($type, ['text', 'interactive', 'button', 'other', 'unsupported'], true))
                     <em>{{ __('admin.resources.conversations.chat.no_text') }}</em>
                 @endif

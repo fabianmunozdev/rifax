@@ -7,7 +7,8 @@ use Illuminate\Support\Str;
 
 final class PickerAuthToken
 {
-    public const DEFAULT_TTL_MINUTES = 10;
+    /** Casi las 24 horas en que WhatsApp permite responderle al cliente sin plantilla. */
+    public const DEFAULT_TTL_MINUTES = 23 * 60;
 
     /**
      * @return non-empty-string

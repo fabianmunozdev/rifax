@@ -50,6 +50,9 @@
         return node;
     }
 
+    /** *texto* se ve en negrita, como en WhatsApp. */
+    const formatted = (text) => text.split(/(\*[^*\n]+\*)/).map((part) => (/^\*[^*\n]+\*$/.test(part) ? h('strong', {}, part.slice(1, -1)) : part));
+
     /* ---------- Comparación con el flujo actual del bot ---------- */
 
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -377,7 +380,7 @@
         if (editing === step.id) {
             row.append(renderEditor(step));
         } else {
-            const content = [step.media && h('span', { class: 'media' }, MEDIA[step.media]), step.text || (step.media ? '' : 'Mensaje vacío')];
+            const content = [step.media && h('span', { class: 'media' }, MEDIA[step.media]), step.text ? formatted(step.text) : (step.media ? '' : 'Mensaje vacío')];
             const bubble = editable
                 ? h('button', { type: 'button', class: 'bubble', 'aria-label': `${WHO[step.from]}: ${step.text}. Editar`, onclick: () => edit(step.id) }, ...content)
                 : h('div', { class: 'bubble' }, ...content);

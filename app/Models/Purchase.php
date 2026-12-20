@@ -4,10 +4,10 @@ namespace App\Models;
 
 use App\Actions\Purchases\TrackPurchaseAttemptAction;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Model;
 
 class Purchase extends Model
 {
@@ -111,5 +111,11 @@ class Purchase extends Model
     {
         return $this->hasOne(WhatsappMessage::class, 'customer_id', 'customer_id')
             ->latestOfMany();
+    }
+
+    /** Código que ve el cliente en el chat y en la web. */
+    public function referenceCode(): string
+    {
+        return 'PUR-'.$this->id;
     }
 }

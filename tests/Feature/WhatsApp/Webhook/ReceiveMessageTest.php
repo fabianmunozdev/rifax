@@ -288,7 +288,7 @@ class ReceiveMessageTest extends TestCase
         $this->assertStringContainsString('Opciones de pago disponibles', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Tienes 15 minutos para enviar tu comprobante de pago antes de que los números sean liberados nuevamente.', $response->json('responses.0.reply'));
         $this->assertStringContainsString('1. Transferencia', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Número de cuenta: 123456789', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('Número de cuenta: *123456789*', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Titular: Rifax SAS', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Cómo pagar: Transfiere y envia el comprobante.', $response->json('responses.0.reply'));
         $this->assertDatabaseHas('purchase_numbers', [
@@ -764,7 +764,7 @@ class ReceiveMessageTest extends TestCase
 
         $this->assertStringContainsString('Aún estamos esperando tu comprobante de pago', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Te recuerdo las opciones de pago disponibles para esta compra', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Número de cuenta: 123456789', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('Número de cuenta: *123456789*', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Titular: Rifax SAS', $response->json('responses.0.reply'));
     }
 
