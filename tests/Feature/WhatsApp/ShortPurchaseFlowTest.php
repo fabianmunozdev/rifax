@@ -94,6 +94,21 @@ class ShortPurchaseFlowTest extends TestCase
         $this->assertNull(data_get($document->payload_json, 'document.caption'));
     }
 
+    public function test_the_quantity_buttons_start_at_the_minimum_of_the_raffle(): void
+    {
+        $this->raffle->forceFill(['min_numbers_per_purchase' => 3])->save();
+
+        $prompt = $this->text('comprar');
+        $this->assertSame(['3', '4', '5'], $this->buttons($prompt));
+        $this->assertStringNotContainsString('escribe la cantidad', $this->reply($prompt));
+
+        $refused = $this->text('2');
+        $this->assertStringContainsString('La cantidad mínima para esta rifa es 3.', $this->reply($refused));
+        $this->assertSame('purchase_enter_quantity', $refused->json('responses.0.conversation_status'));
+
+        $this->assertSame('purchase_choose_mode', $this->text('4')->json('responses.0.conversation_status'));
+    }
+
     public function test_wrong_quantities_are_refused(): void
     {
         $this->text('comprar');
