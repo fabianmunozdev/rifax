@@ -143,7 +143,7 @@ class BotMessages
                 .'Valor por número: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).PHP_EOL
                 .$this->formatLotteryReference($raffle).PHP_EOL
                 .'Fecha: '.$this->formatRaffleDrawDate($raffle).PHP_EOL.PHP_EOL
-                .'¿Cuántos números quieres? Toca una opción o escribe la cantidad.',
+                .'¿Cuántos números quieres? Toca una opción.',
         );
     }
 
