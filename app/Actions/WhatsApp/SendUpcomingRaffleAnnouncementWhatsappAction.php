@@ -54,8 +54,8 @@ class SendUpcomingRaffleAnnouncementWhatsappAction
                         variables: [
                             'customer_name' => $customer->name ?: 'cliente',
                             'raffle_title' => $raffle->title ?: 'nuestra proxima rifa',
-                            'draw_date' => $raffle->draw_date?->format('Y-m-d') ?: '-',
-                            'draw_time' => $raffle->draw_time ?: '-',
+                            'draw_date' => $raffle->drawAt()?->copy()->locale('es')->translatedFormat('j \d\e F \d\e Y') ?: '-',
+                            'draw_time' => $raffle->drawAt()?->format('g:i A') ?: '-',
                             'price_per_number' => number_format((float) $raffle->price_per_number, 0),
                             'minimum_numbers' => (string) $raffle->min_numbers_per_purchase,
                             'lottery_name' => $raffle->lottery_name ?: 'la lotería oficial',
@@ -64,11 +64,12 @@ class SendUpcomingRaffleAnnouncementWhatsappAction
                             'raffle_id' => $raffle->id,
                             'campaign_type' => 'upcoming_raffle_announcement',
                         ],
-                        fallback: 'Hola {customer_name}, ya está disponible {raffle_title}. El sorteo será el {draw_date} a las {draw_time}, cada número cuesta {price_per_number} y la compra mínima es de {minimum_numbers}. Responde MENU para iniciar tu compra.',
+                        fallback: 'Hola {customer_name}, ya está disponible la nueva rifa {raffle_title}. El sorteo será el {draw_date} a las {draw_time}. Toca el botón para participar.',
                         dedupHours: 72,
                         templateDefaults: [
-                            'template_name' => 'upcoming_raffle_announcement',
+                            'template_name' => 'upcoming_raffle_announcement_v2',
                         ],
+                        buttons: [['id' => 'start_purchase', 'title' => 'Comprar']],
                     );
 
                     if ($message === null) {

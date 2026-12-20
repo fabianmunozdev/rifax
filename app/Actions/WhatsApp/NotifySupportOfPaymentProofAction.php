@@ -77,6 +77,8 @@ class NotifySupportOfPaymentProofAction
             context: [
                 'purchase_id' => $purchase->id,
                 'payment_id' => $payment->id,
+                // Así un comprobante cambiado también avisa al equipo.
+                'payment_proof_id' => $proof?->id,
                 'campaign_type' => 'admin_payment_proof_submitted',
             ],
             fallback: 'Nuevo comprobante recibido.'.PHP_EOL.PHP_EOL

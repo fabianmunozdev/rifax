@@ -12,10 +12,17 @@ final class WhatsAppReply implements \Stringable
     public readonly array $buttons;
 
     /**
+     * Botón que abre una página. WhatsApp admite uno solo por mensaje y sin botones de respuesta.
+     *
+     * @var array{title: string, url: string}|null
+     */
+    public readonly ?array $link;
+
+    /**
      * @param  string  $body
      * @param  list<array{id?: string, title?: string, 0?: string, 1?: string}|string>  $buttons
      */
-    public function __construct(string $body, array $buttons = [])
+    public function __construct(string $body, array $buttons = [], ?array $link = null)
     {
         $body = trim($body);
         if ($body === '') {
@@ -55,7 +62,8 @@ final class WhatsAppReply implements \Stringable
         }
 
         $this->body = $body;
-        $this->buttons = $cleanButtons;
+        $this->buttons = $link !== null ? [] : $cleanButtons;
+        $this->link = $link !== null ? ['title' => mb_substr(trim($link['title']), 0, 20), 'url' => $link['url']] : null;
     }
 
     /**
@@ -64,7 +72,7 @@ final class WhatsAppReply implements \Stringable
     public static function prefixed(string $prefix, self|string $reply): self|string
     {
         if ($reply instanceof self) {
-            return new self($prefix.$reply->body, $reply->buttons);
+            return new self($prefix.$reply->body, $reply->buttons, $reply->link);
         }
 
         return $prefix.$reply;
@@ -83,11 +91,56 @@ final class WhatsAppReply implements \Stringable
         return $this->buttons !== [];
     }
 
+    public function isInteractive(): bool
+    {
+        // Meta rechaza un mensaje con botones de más de 1024 caracteres: en ese caso sale como texto.
+        return ($this->buttons !== [] || $this->link !== null) && mb_strlen($this->body) <= 1024;
+    }
+
+    /**
+     * Texto que se envía: si el botón con enlace no cabe, la dirección va escrita.
+     */
+    public function messageBody(): string
+    {
+        return $this->link !== null && ! $this->isInteractive() ? $this->body.PHP_EOL.$this->link['url'] : $this->body;
+    }
+
+    public static function link(string $body, string $title, string $url): self
+    {
+        return new self($body, [], ['title' => $title, 'url' => $url]);
+    }
+
+    /**
+     * Contenido para guardar en whatsapp_messages.payload_json.
+     *
+     * @return array<string, mixed>
+     */
+    public function toMessagePayload(): array
+    {
+        return $this->isInteractive()
+            ? [
+                'interactive' => $this->toInteractiveMetaPayload(),
+                'interactive_buttons' => $this->link !== null ? [$this->link] : $this->buttons,
+            ]
+            : ['text' => ['body' => $this->messageBody()]];
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function toInteractiveMetaPayload(): array
     {
+        if ($this->link !== null) {
+            return [
+                'type' => 'cta_url',
+                'body' => ['text' => $this->body],
+                'action' => [
+                    'name' => 'cta_url',
+                    'parameters' => ['display_text' => $this->link['title'], 'url' => $this->link['url']],
+                ],
+            ];
+        }
+
         $buttons = [];
         foreach ($this->buttons as $button) {
             $buttons[] = [

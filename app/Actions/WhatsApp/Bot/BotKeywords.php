@@ -9,6 +9,10 @@ use Illuminate\Support\Str;
  */
 class BotKeywords
 {
+    public const LEGAL_KEYWORDS = ['CONDICIONES', 'POLITICA', 'PRIVACIDAD', 'TERMINOS', 'TRATAMIENTO DE DATOS'];
+
+    public const UPCOMING_KEYWORDS = ['PROXIMA RIFA', 'PROXIMAS RIFAS'];
+
     public function expandButtonPayloadToText(string $payload): string
     {
         $payload = trim($payload);
@@ -17,34 +21,39 @@ class BotKeywords
             return '';
         }
 
+        // Cada botón se traduce a una frase propia: un número suelto significaría otra cosa en otro paso
+        // si el cliente toca un botón de un mensaje anterior.
         $alias = [
             'main_menu' => 'MENU',
+            'start_purchase' => 'COMPRAR',
+            'legal_info' => 'TERMINOS Y DATOS',
+            'raffle_interest' => 'REGISTRARME',
             'cancel_purchase' => 'CANCELAR',
-            'buy_now' => '1',
-            'menu_1' => '1',
+            'buy_now' => 'COMPRAR',
+            'menu_1' => 'COMPRAR',
             'menu_2' => '2',
-            'menu_3' => '3',
+            'menu_3' => 'MIS COMPRAS',
             'menu_4' => '4',
-            'menu_5' => '5',
+            'menu_5' => 'PROXIMA RIFA',
             'menu_6' => '6',
-            'menu_7' => '7',
-            'help_1' => '1',
-            'help_2' => '2',
-            'help_3' => '3',
-            'help_4' => '4',
+            'menu_7' => 'AYUDA',
+            'help_1' => 'TERMINOS Y DATOS',
+            'help_2' => 'METODOS DE PAGO',
+            'help_3' => 'MIS COMPRAS',
+            'help_4' => 'HABLAR CON ASESOR',
             'replace_proof' => 'REEMPLAZAR',
-            'expired_new_purchase' => '1',
+            'expired_new_purchase' => 'COMPRAR',
             'expired_menu' => 'MENU',
-            'raffle_continue' => '1',
+            'raffle_continue' => 'COMPRAR',
             'raffle_back' => 'MENU',
             'payment_menu' => 'MENU',
-            'payment_help' => '7',
+            'payment_help' => 'AYUDA',
             'under_review_replace' => 'REEMPLAZAR',
             'under_review_menu' => 'MENU',
             'privacy_accept' => 'ACEPTO',
             'privacy_reject' => 'NO ACEPTO',
-            'mode_manual' => '1',
-            'mode_random' => '2',
+            'mode_manual' => 'ELEGIR YO',
+            'mode_random' => 'ALEATORIO',
         ];
 
         if (isset($alias[$payload])) {
@@ -62,15 +71,22 @@ class BotKeywords
             }
         }
 
+        if (preg_match('/^qty_(\d+)$/', $payload, $matches) === 1) {
+            return 'CANTIDAD '.$matches[1];
+        }
+
         if (Str::startsWith($payload, 'raffle_')) {
             $rest = substr($payload, 7);
             if (ctype_digit($rest)) {
-                return $rest;
+                return 'RIFA '.$rest;
             }
         }
 
         if (Str::startsWith($payload, 'view_ticket:')) {
-            return 'MENU';
+            // Los botones enviados antes no traían el número del boleto ("view_ticket:paid").
+            $ticketId = substr($payload, 12);
+
+            return trim('VER BOLETO '.(ctype_digit($ticketId) ? $ticketId : ''));
         }
 
         if (Str::startsWith($payload, 'ticket_web:')) {
@@ -160,13 +176,28 @@ class BotKeywords
             ]);
     }
 
+    public function isTicketRequest(string $normText): bool
+    {
+        return preg_match('/^(?:VER|MI|MIS|QUIERO VER|ENVIAR|ENVIAME)(?: EL| LOS| MI| MIS)? BOLETOS?(?: \d{1,18})?$/', $normText) === 1;
+    }
+
+    public function extractTicketId(string $normText): ?int
+    {
+        return preg_match('/ BOLETO (\d{1,18})$/', $normText, $matches) === 1 ? (int) $matches[1] : null;
+    }
+
+    public function isInterestRequest(string $normText): bool
+    {
+        return in_array($normText, ['REGISTRARME', 'REGISTRO', 'QUIERO REGISTRARME'], true);
+    }
+
     public function isFaqShortcut(string $normText): bool
     {
         if ($normText === '') {
             return false;
         }
 
-        return $this->containsAnyKeyword($normText, ['AYUDA', 'CONDICIONES', 'POLITICA', 'PRIVACIDAD', 'PAGOS', 'METODOS DE PAGO', 'SORTEO']);
+        return $this->containsAnyKeyword($normText, ['AYUDA', ...self::LEGAL_KEYWORDS, ...self::UPCOMING_KEYWORDS, 'MIS COMPRAS', 'PAGOS', 'METODOS DE PAGO', 'SORTEO']);
     }
 
     public function isGreeting(string $normText): bool

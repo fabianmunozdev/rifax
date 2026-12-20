@@ -36,10 +36,6 @@ class RaffleNumberPickerController extends Controller
         );
         $company = CompanySetting::query()->first();
         $botPhone = $company?->whatsapp_bot_phone;
-        $catalogCount = $raffle->numbers()->count();
-        $availableCount = $raffle->numbers()
-            ->where('status', 'available')
-            ->count();
         $initialChunk = $this->fetchNumberChunk($raffle);
 
         $pickerTokenRaw = (string) $request->query('pt', '');
@@ -71,8 +67,6 @@ class RaffleNumberPickerController extends Controller
             'raffle' => $raffle,
             'company' => $company,
             'numbers' => $initialChunk['items'],
-            'catalogCount' => $catalogCount,
-            'availableCount' => $availableCount,
             'quantity' => $quantity,
             'digits' => $raffle->normalizedNumberDigits(),
             'botPhone' => $botPhone,
@@ -373,23 +367,6 @@ class RaffleNumberPickerController extends Controller
 
         /** @var Purchase|null $purchase */
         $purchase = $result['purchase'] ?? null;
-        $requiresOnboarding = (bool) ($result['requires_onboarding'] ?? false);
-        $onboardingStatus = (string) ($result['onboarding_status'] ?? '');
-
-        if ($requiresOnboarding) {
-            $redirect = $this->buildConfirmedRedirectUrl($raffle, $selectedNumbers->all(), null, true);
-
-            return response()->json([
-                'ok' => true,
-                'requires_onboarding' => true,
-                'onboarding_status' => $onboardingStatus,
-                'outbound_sent' => (bool) ($result['outbound_sent'] ?? false),
-                'outbound_status' => (string) ($result['outbound_status'] ?? ''),
-                'message' => 'Para finalizar tu reserva necesitamos que completes unos datos rápidos por WhatsApp. Revisa tu chat, ya te enviamos las instrucciones.',
-                ...$redirect,
-            ], 200);
-        }
-
         if (! $purchase instanceof Purchase || ! $purchase->exists) {
             return response()->json([
                 'message' => 'No pudimos confirmar tu reserva en este momento. Intenta nuevamente, o usa el botón para abrir WhatsApp y confirmar manualmente.',

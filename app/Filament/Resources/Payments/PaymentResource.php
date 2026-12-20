@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Payments;
 
 use App\Actions\Payments\ApprovePaymentAction;
 use App\Actions\Payments\RejectPaymentAction;
+use App\Actions\WhatsApp\SendPaymentRejectedWhatsappNotificationAction;
 use App\Enums\PanelPermission;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\Payments\Pages\ListPayments;
@@ -355,9 +356,10 @@ class PaymentResource extends BaseResource
             ->schema([
                 Textarea::make('reason')
                     ->label(__('admin.resources.payments.fields.reason'))
+                    ->helperText(__('admin.resources.payments.helpers.rejection_reason'))
                     ->required()
                     ->rows(4)
-                    ->maxLength(1000),
+                    ->maxLength(SendPaymentRejectedWhatsappNotificationAction::REASON_MAX_LENGTH),
             ])
             ->action(function (Payment $record, array $data): void {
                 try {

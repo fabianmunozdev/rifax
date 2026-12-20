@@ -105,6 +105,7 @@ class OperationsUi
         return match ($state) {
             'raffle_winner_notification' => __('admin.operations.whatsapp_intents.raffle_winner_notification'),
             'payment_approved_ticket' => __('admin.operations.whatsapp_intents.payment_approved_ticket'),
+            'payment_rejected', 'payment_rejected_draw_started' => __('admin.operations.whatsapp_intents.payment_rejected'),
             'purchase_payment_reminder' => __('admin.operations.whatsapp_intents.purchase_payment_reminder'),
             'raffle_draw_reminder' => __('admin.operations.whatsapp_intents.raffle_draw_reminder'),
             'upcoming_raffle_announcement' => __('admin.operations.whatsapp_intents.upcoming_raffle_announcement'),
@@ -119,6 +120,7 @@ class OperationsUi
         return match ($state) {
             'raffle_winner_notification' => 'success',
             'payment_approved_ticket' => 'warning',
+            'payment_rejected', 'payment_rejected_draw_started' => 'danger',
             'purchase_payment_reminder' => 'warning',
             'raffle_draw_reminder' => 'info',
             'upcoming_raffle_announcement' => 'success',

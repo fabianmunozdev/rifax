@@ -69,8 +69,6 @@
     <section class="picker-body field-paper">
         <div class="wrap">
             <div class="picker-summary num">
-                <span><strong>Disponibles ahora: {{ number_format((int) $availableCount, 0, ',', '.') }}</strong></span>
-                <span>Catálogo total: {{ number_format((int) $catalogCount, 0, ',', '.') }}</span>
                 <span>Tienes {{ (int) ($raffle->reservation_timeout_minutes ?: 15) }} minutos para pagar después de reservar.</span>
             </div>
 

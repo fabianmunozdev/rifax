@@ -43,6 +43,8 @@ Route::get('/raffles/{slug}/number-picker/confirmed', fn (\Illuminate\Http\Reque
     301,
 ));
 
+Route::get('/legal', [LegalPageController::class, 'index'])
+    ->name('legal.index');
 Route::get('/terminos-y-condiciones', fn () => app(LegalPageController::class)(LegalPage::TERMS))
     ->name('legal.terms');
 Route::get('/politica-de-privacidad', fn () => app(LegalPageController::class)(LegalPage::PRIVACY))

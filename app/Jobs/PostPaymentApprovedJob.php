@@ -3,8 +3,11 @@
 namespace App\Jobs;
 
 use App\Actions\Tickets\GenerateTicketForPurchaseAction;
+use App\Actions\Tickets\RegenerateTicketAssetsAction;
+use App\Actions\WhatsApp\Bot\OnboardingFlow;
 use App\Actions\WhatsApp\SendPurchasePaidWhatsappNotificationAction;
 use App\Actions\WhatsApp\SendTicketDocumentWhatsappAction;
+use App\Models\ConversationState;
 use App\Models\Purchase;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -21,7 +24,10 @@ class PostPaymentApprovedJob implements ShouldQueue
      */
     public array $backoff = [30, 90, 240];
 
-    public function __construct(public int $purchaseId)
+    /**
+     * @param  bool  $refreshTicket  el cliente acaba de dar sus datos: el boleto se vuelve a generar con ellos
+     */
+    public function __construct(public int $purchaseId, public bool $refreshTicket = false)
     {
         $this->afterCommit();
     }
@@ -30,6 +36,8 @@ class PostPaymentApprovedJob implements ShouldQueue
         GenerateTicketForPurchaseAction $generateTicketForPurchaseAction,
         SendPurchasePaidWhatsappNotificationAction $sendPurchasePaidWhatsappNotificationAction,
         SendTicketDocumentWhatsappAction $sendTicketDocumentWhatsappAction,
+        OnboardingFlow $onboardingFlow,
+        RegenerateTicketAssetsAction $regenerateTicketAssetsAction,
     ): void {
         /** @var Purchase|null $purchase */
         $purchase = Purchase::query()
@@ -54,7 +62,11 @@ class PostPaymentApprovedJob implements ShouldQueue
         }
 
         try {
-            $generateTicketForPurchaseAction->execute($purchase);
+            $ticket = $generateTicketForPurchaseAction->execute($purchase);
+
+            if ($this->refreshTicket) {
+                $regenerateTicketAssetsAction->execute($ticket->fresh());
+            }
         } catch (\Throwable $e) {
             Log::error('PostPaymentApprovedJob: GenerateTicketForPurchaseAction failed.', [
                 'purchase_id' => $purchase->id,
@@ -65,6 +77,10 @@ class PostPaymentApprovedJob implements ShouldQueue
         }
 
         $purchaseWithTicket = $purchase->fresh(['customer', 'raffle', 'ticket', 'numbers', 'conversationStates']) ?? $purchase;
+
+        if ($this->askForMissingData($purchaseWithTicket, $onboardingFlow, $sendPurchasePaidWhatsappNotificationAction)) {
+            return;
+        }
 
         try {
             $sendPurchasePaidWhatsappNotificationAction->execute($purchaseWithTicket);
@@ -96,5 +112,38 @@ class PostPaymentApprovedJob implements ShouldQueue
                 'trace' => $e->getTraceAsString(),
             ]);
         }
+    }
+
+    /**
+     * El boleto lleva nombre y cédula. Si faltan y se le puede escribir, se piden y el boleto
+     * sale cuando responda. Fuera de las 24 horas sale la plantilla, y "Ver boleto" los pide.
+     */
+    protected function askForMissingData(
+        Purchase $purchase,
+        OnboardingFlow $onboardingFlow,
+        SendPurchasePaidWhatsappNotificationAction $notification,
+    ): bool {
+        $state = ConversationState::query()
+            ->where('customer_id', $purchase->customer_id)
+            ->where('channel', 'whatsapp')
+            ->first();
+
+        if ($purchase->customer === null
+            || $state === null
+            || ! $state->isWithinCustomerServiceWindow()
+            || $state->isHandledByHuman()
+            || $onboardingFlow->hasDeclined($purchase->customer)) {
+            return false;
+        }
+
+        $prompt = $onboardingFlow->askForPurchaseData($purchase->customer, $state, $purchase);
+
+        if ($prompt === null) {
+            return false;
+        }
+
+        $notification->askForData($purchase, $prompt);
+
+        return true;
     }
 }

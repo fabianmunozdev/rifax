@@ -148,6 +148,12 @@ class TwilioWhatsappProvider implements WhatsappProvider
     protected function interactiveParams(WhatsappMessage $message): array
     {
         $body = (string) $message->body_text;
+
+        // Twilio no tiene aquí el botón con enlace: se envía como texto.
+        if (filled($url = Arr::get($message->payload_json, 'interactive.action.parameters.url'))) {
+            return ['Body' => $body.PHP_EOL.$url];
+        }
+
         $buttons = $this->extractButtons($message);
 
         if ($buttons !== [] && mb_strlen($body) <= self::QUICK_REPLY_BODY_LIMIT) {

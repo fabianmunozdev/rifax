@@ -4,6 +4,7 @@ namespace App\Actions\WhatsApp;
 
 use App\Actions\Content\ResolvePublishedContentAction;
 use App\Actions\Conversations\HumanHandoffAction;
+use App\Actions\Purchases\TrackPurchaseAttemptAction;
 use App\Actions\WhatsApp\Bot\BotKeywords;
 use App\Actions\WhatsApp\Bot\BotMessages;
 use App\Actions\WhatsApp\Bot\BotRaffles;
@@ -12,6 +13,7 @@ use App\Actions\WhatsApp\Bot\MainMenuFlow;
 use App\Actions\WhatsApp\Bot\OnboardingFlow;
 use App\Actions\WhatsApp\Bot\PaymentFlow;
 use App\Actions\WhatsApp\Bot\PurchaseFlow;
+use App\Actions\WhatsApp\Bot\TicketFlow;
 use App\Jobs\StoreInboundWhatsappMediaJob;
 use App\Models\ConversationState;
 use App\Models\Customer;
@@ -39,8 +41,10 @@ class ProcessIncomingWhatsappMessageAction
         protected OnboardingFlow $onboardingFlow,
         protected PaymentFlow $paymentFlow,
         protected PurchaseFlow $purchaseFlow,
+        protected TicketFlow $ticketFlow,
         protected DispatchOutboundWhatsappMessageAction $dispatchOutboundWhatsappMessageAction,
         protected HumanHandoffAction $humanHandoffAction,
+        protected TrackPurchaseAttemptAction $trackPurchaseAttemptAction,
         protected ResolvePublishedContentAction $resolvePublishedContentAction,
     ) {}
 
@@ -121,32 +125,17 @@ class ProcessIncomingWhatsappMessageAction
 
         $reply ??= $this->resolveReply($customer, $conversationState, $inboundMessage);
 
-        if ($reply instanceof WhatsAppReply && $reply->hasButtons()) {
-            $outboundMessage = WhatsappMessage::query()->create([
-                'customer_id' => $customer->id,
-                'direction' => 'outbound',
-                'message_type' => 'interactive',
-                'body_text' => $reply->body,
-                'payload_json' => [
-                    'interactive' => $reply->toInteractiveMetaPayload(),
-                    'interactive_buttons' => $reply->buttons,
-                ],
-                'status' => 'generated',
-                'provider_created_at' => now(),
-            ]);
-        } else {
-            $bodyText = $reply instanceof WhatsAppReply ? $reply->body : (string) $reply;
+        $reply = $reply instanceof WhatsAppReply ? $reply : WhatsAppReply::make((string) $reply);
 
-            $outboundMessage = WhatsappMessage::query()->create([
-                'customer_id' => $customer->id,
-                'direction' => 'outbound',
-                'message_type' => 'text',
-                'body_text' => $bodyText,
-                'payload_json' => ['text' => ['body' => $bodyText]],
-                'status' => 'generated',
-                'provider_created_at' => now(),
-            ]);
-        }
+        $outboundMessage = WhatsappMessage::query()->create([
+            'customer_id' => $customer->id,
+            'direction' => 'outbound',
+            'message_type' => $reply->isInteractive() ? 'interactive' : 'text',
+            'body_text' => $reply->messageBody(),
+            'payload_json' => $reply->toMessagePayload(),
+            'status' => 'generated',
+            'provider_created_at' => now(),
+        ]);
 
         $outboundMessage = $this->dispatchOutboundWhatsappMessageAction->execute($customer, $outboundMessage);
 
@@ -162,11 +151,14 @@ class ProcessIncomingWhatsappMessageAction
             'last_bot_message_at' => now(),
         ])->save();
 
+        $this->trackPurchaseAttemptAction->fromConversation($updatedState);
+
         return [
             'customer_id' => $customer->id,
             'conversation_status' => $updatedState->status,
             'reply' => (string) $reply,
-            'reply_buttons' => $reply instanceof WhatsAppReply ? $reply->buttons : [],
+            'reply_buttons' => $reply->buttons,
+            'reply_link' => $reply->link,
             'delivery_status' => $outboundMessage->status,
         ];
     }
@@ -382,10 +374,9 @@ class ProcessIncomingWhatsappMessageAction
         $normText = $this->botKeywords->normalizeKeywordText($text);
 
         // El saludo solo abre una conversación nueva (primera vez o tras horas sin hablar).
-        $this->botMessages->setGreeting(
-            $state->last_user_message_at === null
-            || $state->last_user_message_at->lt(now()->subHours((int) config('rifax.bot.greeting_gap_hours', 6)))
-        );
+        $opensConversation = $state->last_user_message_at === null
+            || $state->last_user_message_at->lt(now()->subHours((int) config('rifax.bot.greeting_gap_hours', 6)));
+        $this->botMessages->setGreeting($opensConversation);
 
         if ($this->botKeywords->isMenuCommand($normText)) {
             $this->botRaffles->resetToMainMenu($state);
@@ -430,17 +421,29 @@ class ProcessIncomingWhatsappMessageAction
                 .'Para volver al menú principal escribe MENU.';
         }
 
+        if ($this->botKeywords->isTicketRequest($normText)) {
+            return $this->ticketFlow->handle($customer, $state, $this->botKeywords->extractTicketId($normText));
+        }
+
+        $this->paymentFlow->resumePendingPurchase($customer, $state, $inboundMessage, $normText);
+
         if (($mediaReply = $this->replyToNonTextMessage($state, $inboundMessage)) !== null) {
             return $mediaReply;
         }
 
-        // COMPRAR funciona desde el menú y la ayuda, no solo tras una compra cerrada.
-        if (in_array($state->status, ['main_menu', 'info_help'], true)
+        if ($this->botKeywords->isInterestRequest($normText)) {
+            return $this->mainMenuFlow->registerInterest($customer, $state);
+        }
+
+        // COMPRAR funciona en cualquier paso, menos cuando se espera un comprobante: ahí se recuerda el pago.
+        if (! in_array($state->status, ['purchase_payment_instructions', 'purchase_rejected'], true)
             && $normText !== '1'
             && $this->botKeywords->isRepurchaseShortcut($normText)) {
-            $this->botRaffles->resetToMainMenu($state);
+            return $this->purchaseFlow->start($state);
+        }
 
-            return $this->mainMenuFlow->handleMainMenu($customer, $state->fresh(), '1');
+        if (($stepReply = $this->purchaseFlow->handleStepButton($customer, $state, $normText)) !== null) {
+            return $stepReply;
         }
 
         if ($this->botKeywords->isFaqShortcut($normText)) {
@@ -451,8 +454,18 @@ class ProcessIncomingWhatsappMessageAction
             return $this->purchaseFlow->handlePickerIntent($customer, $state, $pickerToken);
         }
 
-        if ($this->onboardingFlow->shouldRecoverCompletedOnboarding($customer, $state)) {
-            return $this->recoverCompletedOnboarding($customer, $state, $text);
+        // Registro del flujo anterior, cuando los datos se pedían antes de comprar: se retoma la compra.
+        if (str_starts_with((string) $state->status, 'onboarding_') && ! OnboardingFlow::isCollecting($state)) {
+            return $this->leaveOldOnboarding($customer, $state);
+        }
+
+        // "Hola" a mitad de la selección: se vuelve al primer paso.
+        if (in_array($state->status, PurchaseFlow::STEPS, true)
+            && $this->botKeywords->isGreeting($normText)
+            && preg_match('/\d/', $normText) !== 1) {
+            $this->botRaffles->resetToMainMenu($state);
+
+            return $this->botMessages->renderWelcome();
         }
 
         if ($this->mainMenuFlow->shouldReenterClosedPurchaseFlow($state, $normText)) {
@@ -460,20 +473,20 @@ class ProcessIncomingWhatsappMessageAction
         }
 
         return match ($state->status) {
-            'main_menu' => $this->mainMenuFlow->handleMainMenu($customer, $state, $text),
-            'info_help' => $this->handleHelpMenu($customer, $state, $text, $rawText),
+            'main_menu', 'info_help' => $this->mainMenuFlow->handleMainMenu($customer, $state, $text, $opensConversation),
             'purchase_select_raffle' => $this->purchaseFlow->handlePurchaseSelectRaffle($state, $text),
             'purchase_enter_quantity' => $this->purchaseFlow->handlePurchaseEnterQuantity($state, $text),
             'purchase_choose_mode' => $this->purchaseFlow->handlePurchaseChooseMode($customer, $state, $text),
             'purchase_select_numbers' => $this->purchaseFlow->handlePurchaseSelectNumbers($customer, $state, $text),
             'purchase_payment_instructions', 'purchase_rejected' => $this->paymentFlow->handlePaymentProofStep($customer, $state, $inboundMessage),
             'purchase_under_review' => $this->paymentFlow->handlePurchaseUnderReview($customer, $state, $inboundMessage, $normText),
-            'purchase_paid' => 'Tu compra ya fue aprobada. Muy pronto podrás consultar tu boleto desde este chat.',
-            'purchase_expired' => $this->purchaseFlow->handleExpiredState($customer, $state, $text),
-            'onboarding_privacy_consent' => $this->onboardingFlow->handleOnboardingPrivacyConsent($customer, $state, $text, $inboundMessage),
-            'onboarding_collect_name' => ($this->onboardingFlow->handleOnboardingCollectName($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),
-            'onboarding_collect_document' => ($this->onboardingFlow->handleOnboardingCollectDocument($customer, $state, $rawText) ?? $this->resumePendingAction($customer, $state)),
-            default => $this->botMessages->renderMainMenu(),
+            'purchase_paid' => 'Tu compra ya fue aprobada. Para ver tu boleto escribe VER BOLETO, o escribe MENU para ver las opciones.',
+            'purchase_expired' => $this->purchaseFlow->handleExpiredState($state, $text),
+            'onboarding_collect_name' => $this->onboardingFlow->handleCollectName($customer, $state, $rawText, $inboundMessage)
+                ?? $this->finishDataCollection($customer, $state),
+            'onboarding_collect_document' => $this->onboardingFlow->handleCollectDocument($customer, $state, $rawText, $inboundMessage)
+                ?? $this->finishDataCollection($customer, $state),
+            default => $this->botMessages->renderWelcome(BotMessages::NOT_UNDERSTOOD),
         };
     }
 
@@ -514,76 +527,21 @@ class ProcessIncomingWhatsappMessageAction
         };
     }
 
-    /**
-     * Submenú de ayuda: sus números (1 a 4) no son los del menú principal.
-     * Tras responder, se vuelve al menú principal.
-     */
-    protected function handleHelpMenu(Customer $customer, ConversationState $state, string $text, string $rawText): WhatsAppReply|string
+    protected function finishDataCollection(Customer $customer, ConversationState $state): WhatsAppReply|string
     {
-        if (! in_array($text, ['1', '2', '3', '4'], true)) {
-            return WhatsAppReply::prefixed('No reconocí esa opción.'.PHP_EOL.PHP_EOL, $this->botMessages->renderHelp());
-        }
-
-        $this->botRaffles->resetToMainMenu($state);
-
-        return match ($text) {
-            '1' => $this->botMessages->renderConditions(),
-            '2' => $this->botMessages->renderPaymentMethods(),
-            '3' => $this->botMessages->renderMyNumbers($customer),
-            '4' => (function () use ($state, $rawText): WhatsAppReply|string {
-                $this->humanHandoffAction->request($state->fresh(), 'Ayuda: opción 4 '.mb_substr($rawText, 0, 100));
-
-                return $this->resolvePublishedContentAction->byKey(
-                    'system.handoff.requested',
-                    [],
-                    'Listo, un asesor te atenderá por este chat lo antes posible.'.PHP_EOL.PHP_EOL
-                    .'Mientras tanto el asistente automático queda en pausa. Si prefieres volver a las opciones automáticas, escribe MENU.',
-                );
-            })(),
-        };
+        return $this->onboardingFlow->pendingAction($state) === OnboardingFlow::PENDING_INTEREST
+            ? $this->mainMenuFlow->registerInterest($customer, $state)
+            : $this->onboardingFlow->finishPurchaseData($customer, $state);
     }
 
-    protected function resumePendingAction(Customer $customer, ConversationState $state): WhatsAppReply|string
+    protected function leaveOldOnboarding(Customer $customer, ConversationState $state): WhatsAppReply|string
     {
-        $metadata = $state->metadata_json ?? [];
-        $pendingAction = (string) ($metadata['pending_action'] ?? '');
-        $pendingPickerToken = (string) ($metadata['pending_picker_token'] ?? '');
-
-        unset($metadata['pending_action'], $metadata['pending_picker_token']);
-
-        $state->forceFill([
-            'status' => 'main_menu',
-            'current_raffle_id' => null,
-            'requested_quantity' => null,
-            'selection_mode' => null,
-            'selected_numbers_json' => [],
-            'reservation_id' => null,
-            'purchase_id' => null,
-            'payment_id' => null,
-            'context_expires_at' => null,
-            'metadata_json' => $metadata,
-        ])->save();
-
-        return match ($pendingAction) {
-            'purchase_start' => $this->mainMenuFlow->handleMainMenu($customer, $state->fresh(), '1'),
-            'picker_intent' => $pendingPickerToken !== '' ? $this->purchaseFlow->handlePickerIntent($customer, $state->fresh(), $pendingPickerToken) : $this->botMessages->renderMainMenu(),
-            default => $this->botMessages->renderMainMenu(),
-        };
-    }
-
-    protected function recoverCompletedOnboarding(Customer $customer, ConversationState $state, string $text): WhatsAppReply|string
-    {
-        $pendingAction = (string) (($state->metadata_json ?? [])['pending_action'] ?? '');
-
-        if ($pendingAction !== '') {
-            return $this->resumePendingAction($customer, $state);
-        }
-
+        $pickerToken = (string) (($state->metadata_json ?? [])['pending_picker_token'] ?? '');
         $this->botRaffles->resetToMainMenu($state);
 
-        return in_array($text, ['1', '2', '3', '4', '5', '6', '7'], true)
-            ? $this->mainMenuFlow->handleMainMenu($customer, $state->fresh(), $text)
-            : $this->botMessages->renderMainMenu();
+        return $pickerToken !== ''
+            ? $this->purchaseFlow->handlePickerIntent($customer, $state->fresh(), $pickerToken)
+            : $this->purchaseFlow->start($state);
     }
 
     /**

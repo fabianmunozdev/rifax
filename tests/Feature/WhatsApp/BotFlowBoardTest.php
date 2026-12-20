@@ -36,7 +36,7 @@ class BotFlowBoardTest extends TestCase
         foreach ($matches[2] as $text) {
             foreach (preg_split('/\\\\n|(?<=[.}]) /', $text) as $line) {
                 $line = trim($line);
-                if (mb_strlen($line) < 25 || Str::contains($line, ['640'])) {
+                if (mb_strlen($line) < 25 || Str::contains($line, ['Ana Pérez', 'Casco KYT'])) {
                     continue;
                 }
                 $this->assertStringContainsString($line, $source, 'El bot ya no usa este texto: '.$line);

@@ -54,9 +54,12 @@ class Payment extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    /**
+     * El más reciente primero: si el cliente cambió el comprobante, el panel muestra el último.
+     */
     public function proofs(): HasMany
     {
-        return $this->hasMany(PaymentProof::class);
+        return $this->hasMany(PaymentProof::class)->latest('id');
     }
 
     public function conversationStates(): HasMany

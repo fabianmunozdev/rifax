@@ -3,22 +3,25 @@
 namespace App\Actions\Payments;
 
 use App\Actions\Admin\RecordAdminAuditAction;
+use App\Actions\WhatsApp\SendPaymentRejectedWhatsappNotificationAction;
 use App\Models\ConversationState;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Throwable;
 
 class RejectPaymentAction
 {
     public function __construct(
         protected RecordAdminAuditAction $recordAdminAuditAction,
+        protected SendPaymentRejectedWhatsappNotificationAction $sendPaymentRejectedWhatsappNotificationAction,
     ) {
     }
 
     public function execute(Payment $payment, string $reason, ?User $reviewer = null): Payment
     {
-        return DB::transaction(function () use ($payment, $reason, $reviewer): Payment {
+        $rejectedPayment = DB::transaction(function () use ($payment, $reason, $reviewer): Payment {
             /** @var Payment $lockedPayment */
             $lockedPayment = Payment::query()
                 ->with('purchase')
@@ -67,5 +70,14 @@ class RejectPaymentAction
 
             return $lockedPayment->fresh('purchase');
         });
+
+        // El rechazo ya quedó guardado: si el aviso falla, se reporta sin deshacerlo.
+        try {
+            $this->sendPaymentRejectedWhatsappNotificationAction->execute($rejectedPayment);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        return $rejectedPayment;
     }
 }

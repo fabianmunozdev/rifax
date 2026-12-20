@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Purchases\TrackPurchaseAttemptAction;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +34,16 @@ class Purchase extends Model
         'cancelled_at',
         'metadata_json',
     ];
+
+    protected static function booted(): void
+    {
+        static::created(fn (self $purchase) => app(TrackPurchaseAttemptAction::class)->fromPurchase($purchase));
+        static::updated(function (self $purchase): void {
+            if ($purchase->wasChanged('status')) {
+                app(TrackPurchaseAttemptAction::class)->fromPurchase($purchase);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>

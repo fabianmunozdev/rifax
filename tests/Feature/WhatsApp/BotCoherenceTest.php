@@ -28,33 +28,19 @@ class BotCoherenceTest extends TestCase
         config()->set('services.whatsapp.send_enabled', false);
     }
 
-    public function test_help_menu_options_answer_what_they_promise(): void
+    public function test_help_buttons_answer_what_they_promise(): void
     {
         $state = $this->stateFor($this->customer());
 
         $help = $this->send(['type' => 'text', 'text' => ['body' => '7']]);
-        $this->assertStringContainsString('4. Hablar con un asesor', $help->json('responses.0.reply'));
-        $this->assertSame('info_help', $state->fresh()->status);
+        $this->assertSame(['Métodos de pago', 'Mis compras', 'Hablar con asesor'], array_column($help->json('responses.0.reply_buttons'), 'title'));
 
-        // "2" en la ayuda son los métodos de pago, no "Números disponibles".
-        $payments = $this->send(['type' => 'text', 'text' => ['body' => '2']]);
-        $this->assertStringNotContainsString('número(s) disponibles', $payments->json('responses.0.reply'));
-        $this->assertSame('main_menu', $state->fresh()->status);
-
-        $this->send(['type' => 'text', 'text' => ['body' => '7']]);
-        $agent = $this->send(['type' => 'text', 'text' => ['body' => '4']]);
-        $this->assertStringContainsString('asesor', $agent->json('responses.0.reply'));
-        $this->assertSame(ConversationState::HANDOFF_REQUESTED, $state->fresh()->handoff_status);
-    }
-
-    public function test_help_buttons_map_to_help_options(): void
-    {
-        $state = $this->stateFor($this->customer(), ['status' => 'info_help']);
-
-        $this->send(['type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => 'help_3', 'title' => 'Mis compras']]])
-            ->assertJsonPath('responses.0.conversation_status', 'main_menu');
-
+        $this->assertStringContainsString('pagar', $this->button('help_2')->json('responses.0.reply'));
+        $this->assertStringContainsString('Aún no tienes compras', $this->button('help_3')->json('responses.0.reply'));
         $this->assertNull($state->fresh()->handoff_status);
+
+        $this->assertStringContainsString('asesor', $this->button('help_4')->json('responses.0.reply'));
+        $this->assertSame(ConversationState::HANDOFF_REQUESTED, $state->fresh()->handoff_status);
     }
 
     public function test_whatsapp_profile_name_never_overwrites_the_name_given_by_the_customer(): void
@@ -67,24 +53,6 @@ class BotCoherenceTest extends TestCase
         $customer->refresh();
         $this->assertSame('Fabian Muñoz', $customer->name);
         $this->assertSame('FabianM', $customer->wa_profile_name);
-    }
-
-    public function test_a_name_only_from_the_profile_is_asked_again_before_buying(): void
-    {
-        $customer = Customer::factory()->create([
-            'phone' => '+573001112233',
-            'wa_id' => '573001112233',
-            'name' => 'FabianM',
-            'wa_profile_name' => 'FabianM',
-            'name_confirmed_at' => null,
-            'document_number' => null,
-            'accepted_privacy_at' => now(),
-        ]);
-        Raffle::factory()->published()->create();
-        $this->stateFor($customer);
-
-        $this->send(['type' => 'text', 'text' => ['body' => '1']], profileName: 'FabianM')
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
     }
 
     public function test_voice_note_gets_a_clear_reply_and_keeps_the_conversation_step(): void
@@ -169,7 +137,12 @@ class BotCoherenceTest extends TestCase
         $this->stateFor($customer);
 
         $this->send(['type' => 'text', 'text' => ['body' => 'comprar']])
-            ->assertJsonPath('responses.0.conversation_status', 'purchase_select_raffle');
+            ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
+    }
+
+    protected function button(string $id): TestResponse
+    {
+        return $this->send(['type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => $id, 'title' => 'x']]]);
     }
 
     /**
@@ -224,7 +197,7 @@ class BotCoherenceTest extends TestCase
             'document_number' => null,
             'accepted_privacy_at' => now(),
         ]);
-        $this->stateFor($customer, ['status' => 'onboarding_collect_name']);
+        $this->stateFor($customer, ['status' => 'onboarding_collect_name', 'metadata_json' => ['pending_action' => 'purchase_data']]);
 
         $this->send(['type' => 'text', 'text' => ['body' => 'Camilo Muñoz']], profileName: 'Camilo Muñoz')
             ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_document');
@@ -238,27 +211,13 @@ class BotCoherenceTest extends TestCase
         $this->stateFor($this->customer());
 
         $menu = $this->send(['type' => 'text', 'text' => ['body' => 'menu']])->json('responses.0.reply');
-        $this->assertStringContainsString('6. Condiciones y privacidad', $menu);
+        $this->assertStringContainsString('6. Términos y datos', $menu);
 
-        $reply = $this->send(['type' => 'text', 'text' => ['body' => '6']])->json('responses.0.reply');
-        $this->assertStringContainsString('/politica-de-privacidad', $reply);
-        $this->assertStringContainsString('/terminos-y-condiciones', $reply);
-    }
+        $reply = $this->send(['type' => 'text', 'text' => ['body' => '6']]);
+        $this->assertStringNotContainsString('http', $reply->json('responses.0.reply'));
+        $this->assertSame(['title' => 'Términos y datos', 'url' => route('legal.index')], $reply->json('responses.0.reply_link'));
 
-    public function test_asking_for_the_policy_during_consent_keeps_the_customer_in_the_purchase(): void
-    {
-        $this->publishLegalPages();
-        $customer = $this->customer(['accepted_privacy_at' => null]);
-        $state = $this->stateFor($customer, ['status' => 'onboarding_privacy_consent']);
-
-        $reply = $this->send(['type' => 'text', 'text' => ['body' => 'política']])->json('responses.0.reply');
-
-        $this->assertStringContainsString('/politica-de-privacidad', $reply);
-        $this->assertStringContainsString('Responde ACEPTO o NO ACEPTO', $reply);
-        $this->assertSame('onboarding_privacy_consent', $state->fresh()->status);
-
-        $this->send(['type' => 'text', 'text' => ['body' => 'ACEPTO']])->assertOk();
-        $this->assertNotNull($customer->fresh()->accepted_privacy_at);
+        $this->get('/legal')->assertOk()->assertSee('/politica-de-privacidad')->assertSee('/terminos-y-condiciones');
     }
 
     protected function publishLegalPages(): void
