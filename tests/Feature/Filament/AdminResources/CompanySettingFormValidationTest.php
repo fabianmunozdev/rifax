@@ -3,6 +3,8 @@
 namespace Tests\Feature\Filament\AdminResources;
 
 use App\Filament\Resources\CompanySettings\Pages\CreateCompanySetting;
+use App\Filament\Resources\CompanySettings\Pages\EditCompanySetting;
+use App\Models\CompanySetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -43,5 +45,23 @@ class CompanySettingFormValidationTest extends TestCase
                 'data.currency_code',
                 'data.help_message',
             ]);
+    }
+
+    public function test_the_payment_notification_phone_must_differ_from_the_bot(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $company = CompanySetting::query()->create([
+            'trade_name' => 'Rifax', 'whatsapp_bot_phone' => '+573222258582', 'support_phone' => '+573222258582',
+            'currency_code' => 'COP', 'default_locale' => 'es', 'timezone' => 'America/Bogota', 'help_message' => 'Ayuda',
+        ]);
+        $form = Livewire::test(EditCompanySetting::class, ['record' => $company->getKey()]);
+
+        foreach ([null, '573222258582', '3115556677'] as $invalid) {
+            $form->set('data.payment_notification_phone', $invalid)->call('save')->assertHasErrors(['data.payment_notification_phone']);
+        }
+
+        $form->set('data.payment_notification_phone', '+573115556677')->call('save')->assertHasNoErrors();
+        $this->assertSame('+573115556677', $company->fresh()->paymentNotificationPhone());
     }
 }

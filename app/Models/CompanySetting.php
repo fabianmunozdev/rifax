@@ -21,6 +21,7 @@ class CompanySetting extends Model
         'tax_id',
         'whatsapp_bot_phone',
         'support_phone',
+        'payment_notification_phone',
         'support_email',
         'website_url',
         'logo_path',
@@ -41,6 +42,27 @@ class CompanySetting extends Model
     public function managedUploadedFileAttributes(): array
     {
         return ['logo_path'];
+    }
+
+    /**
+     * A dónde llegan los avisos de comprobantes. Null si no hay número o si es el
+     * del bot: WhatsApp no permite que un número se escriba a sí mismo.
+     */
+    public function paymentNotificationPhone(): ?string
+    {
+        $phone = $this->payment_notification_phone ?: $this->support_phone;
+
+        return blank($phone) || self::samePhone($phone, $this->whatsapp_bot_phone) ? null : $phone;
+    }
+
+    /**
+     * Compara sin importar espacios, el signo + ni el indicativo del país.
+     */
+    public static function samePhone(?string $first, ?string $second): bool
+    {
+        [$a, $b] = array_map(fn (?string $phone): string => substr((string) preg_replace('/\D+/', '', (string) $phone), -10), [$first, $second]);
+
+        return $a !== '' && $a === $b;
     }
 
     /**

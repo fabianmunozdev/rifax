@@ -72,6 +72,7 @@ class DatabaseSeeder extends Seeder
             'tax_id' => '900000000-1',
             'whatsapp_bot_phone' => '+573009876543',
             'support_phone' => '+573001234567',
+            'payment_notification_phone' => '+573001234568',
             'support_email' => 'soporte@rifax.test',
             'website_url' => 'https://rifax.test',
             'primary_color' => '#F59E0B',

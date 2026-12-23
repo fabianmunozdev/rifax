@@ -11,6 +11,7 @@ use App\Filament\Support\PanelAccess;
 use App\Models\CompanySetting;
 use App\Models\User;
 use BackedEnum;
+use Closure;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -18,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -69,7 +71,20 @@ class CompanySettingResource extends BaseResource
                             ->tel()
                             ->maxLength(255)
                             ->regex('/^\+?[0-9]{8,20}$/')
-                            ->helperText('Teléfono de soporte para ayuda manual y avisos internos de comprobantes de pago.'),
+                            ->helperText('Teléfono de soporte que ven los clientes para pedir ayuda.'),
+                        TextInput::make('payment_notification_phone')
+                            ->label('Teléfono para avisos de pago')
+                            ->required()
+                            ->tel()
+                            ->maxLength(255)
+                            ->regex('/^\+?[0-9]{11,15}$/')
+                            ->validationMessages(['regex' => 'Escribe el número con el indicativo del país y sin espacios. Ejemplo: +573001234567.'])
+                            ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                if (CompanySetting::samePhone((string) $value, $get('whatsapp_bot_phone'))) {
+                                    $fail('Debe ser distinto al teléfono del bot: WhatsApp no permite que un número se escriba a sí mismo.');
+                                }
+                            })
+                            ->helperText('WhatsApp del equipo que recibe un aviso cada vez que un cliente envía un comprobante. Los clientes no lo ven.'),
                         TextInput::make('support_email')
                             ->email()
                             ->maxLength(255),

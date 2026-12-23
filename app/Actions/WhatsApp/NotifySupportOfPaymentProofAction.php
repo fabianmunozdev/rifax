@@ -6,6 +6,7 @@ use App\Filament\Resources\Payments\PaymentResource;
 use App\Models\CompanySetting;
 use App\Models\Customer;
 use App\Models\Payment;
+use Illuminate\Support\Facades\Log;
 
 class NotifySupportOfPaymentProofAction
 {
@@ -22,9 +23,11 @@ class NotifySupportOfPaymentProofAction
             'proofs',
         ]);
 
-        $supportPhone = $this->normalizePhone(CompanySetting::query()->value('support_phone'));
+        $supportPhone = $this->normalizePhone(CompanySetting::query()->first()?->paymentNotificationPhone());
 
         if ($supportPhone === null) {
+            Log::warning('Aviso de comprobante sin enviar: falta un teléfono para avisos de pago distinto al del bot.', ['payment_id' => $payment->id]);
+
             return;
         }
 
@@ -40,7 +43,7 @@ class NotifySupportOfPaymentProofAction
         $supportCustomer = Customer::query()->firstOrCreate(
             ['phone' => $supportPhone],
             [
-                'name' => 'Soporte Rifax',
+                'name' => 'Avisos de pago',
                 'wa_id' => preg_replace('/\D+/', '', $supportPhone),
             ],
         );
