@@ -89,7 +89,7 @@ class OnboardingFlow
             'metadata_json' => array_merge($state->metadata_json ?? [], ['pending_action' => self::PENDING_INTEREST]),
         ])->save();
 
-        return 'Para registrarte, responde con tu nombre completo, como aparece en tu cédula.'
+        return 'Para registrarte, responde con tu *nombre completo*, como aparece en tu cédula.'
             .($customer->accepted_privacy_at === null ? PHP_EOL.PHP_EOL.BotMessages::DATA_CONSENT_NOTICE : '');
     }
 
@@ -107,7 +107,7 @@ class OnboardingFlow
         // Nombre y apellido, solo letras: evita guardar "hola" o "ya pagué" como nombre de una sola palabra.
         if (preg_match('/^(?:hola|buen[ao]s?|gracias|ya|listo|quiero|como|cómo|cuando|cuándo|donde|dónde|porque|por|para)\b/iu', $name) === 1
             || preg_match("/^\p{L}[\p{L}\p{M}.'’-]*(?: [\p{L}\p{M}.'’-]+)+$/u", $name) !== 1 || Str::length($name) > 120) {
-            return 'Escribe tu nombre completo, solo con letras, como aparece en tu cédula.'
+            return 'Escribe tu *nombre completo*, solo con letras, como aparece en tu cédula.'
                 .($this->pendingAction($state) === self::PENDING_INTEREST && $customer->accepted_privacy_at === null ? PHP_EOL.PHP_EOL.BotMessages::DATA_CONSENT_NOTICE : '');
         }
 
@@ -132,7 +132,7 @@ class OnboardingFlow
         }
 
         if ($purchase?->status === 'payment_submitted') {
-            return 'Gracias, '.$customer->name.'. Tu compra está en revisión. Te enviaremos el boleto por este chat.'
+            return 'Gracias, '.$customer->name.'. Tu compra está *en revisión*. Te enviaremos el boleto por este chat.'
                 .PHP_EOL.PHP_EOL.$this->botMessages->renderReplaceHint();
         }
 
@@ -185,7 +185,7 @@ class OnboardingFlow
             PostPaymentApprovedJob::dispatch($purchase->id);
         }
 
-        return $this->botMessages->renderWelcome('Entendido, no pediremos más datos. Tu compra sigue igual. Si tienes dudas, escribe ASESOR.');
+        return $this->botMessages->renderWelcome('Entendido, no pediremos más datos. Tu compra sigue igual. Si tienes dudas, escribe *ASESOR*.');
     }
 
     protected function recordAcceptance(Customer $customer, ?WhatsappMessage $inbound): void

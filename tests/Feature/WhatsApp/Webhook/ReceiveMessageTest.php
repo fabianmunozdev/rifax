@@ -81,7 +81,7 @@ class ReceiveMessageTest extends TestCase
 
         $reply = $response->json('responses.0.reply');
         $this->assertStringContainsString('Rifa Onboarding', $reply);
-        $this->assertStringContainsString('Valor por número: $4.000', $reply);
+        $this->assertStringContainsString('Valor por número: *$4.000*', $reply);
         $this->assertStringNotContainsString('Loteria Bogota', $reply);
         $this->assertStringNotContainsString('Fecha:', $reply);
         $this->assertSame(['1', '2', '3'], array_column($response->json('responses.0.reply_buttons'), 'title'));
@@ -223,7 +223,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_enter_quantity');
 
-        $this->assertStringContainsString('La cantidad mínima para esta rifa es 3.', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('La cantidad mínima para esta rifa es *3*.', $response->json('responses.0.reply'));
         $this->assertSame(['3', '4', '5'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
@@ -388,7 +388,7 @@ class ReceiveMessageTest extends TestCase
         $this->assertSame('facebook', $purchase->metadata_json['picker_trace']['utm_source'] ?? null);
         $this->assertSame('https://rifax.test/', $purchase->reservation?->metadata_json['picker_trace']['referrer_url'] ?? null);
         $this->assertSame('PICKERABC1', $purchase->metadata_json['picker_trace']['intent_token'] ?? null);
-        $this->assertStringContainsString('Tu reserva fue creada correctamente', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('Tu reserva fue *creada correctamente*', $response->json('responses.0.reply'));
     }
 
     public function test_it_accepts_a_contextual_picker_message_when_the_user_keeps_extra_text(): void
@@ -730,7 +730,7 @@ class ReceiveMessageTest extends TestCase
             'status' => 'pending_review',
         ]);
 
-        $this->assertStringContainsString('tu compra está en revisión', strtolower($response->json('responses.0.reply')));
+        $this->assertStringContainsString('tu compra está *en revisión*', strtolower($response->json('responses.0.reply')));
     }
 
     public function test_it_repeats_configured_payment_accounts_while_waiting_for_payment_proof(): void
@@ -763,7 +763,7 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_payment_instructions');
 
-        $this->assertStringContainsString('Aún estamos esperando tu comprobante de pago', $response->json('responses.0.reply'));
+        $this->assertStringContainsString('Aún estamos esperando tu *comprobante de pago*', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Te recuerdo las opciones de pago disponibles para esta compra', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Número de cuenta: *123456789*', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Titular: Rifax SAS', $response->json('responses.0.reply'));

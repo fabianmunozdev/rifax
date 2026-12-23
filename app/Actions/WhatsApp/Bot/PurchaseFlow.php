@@ -117,9 +117,9 @@ class PurchaseFlow
         $max = $raffle->maxHeldNumbersPerCustomer();
 
         $error = match (true) {
-            $quantity < 1 => 'Escribe una cantidad válida en números, mayor que 0.',
-            $quantity < $raffle->min_numbers_per_purchase => "La cantidad mínima para esta rifa es {$raffle->min_numbers_per_purchase}.",
-            $quantity > $max => "El máximo por persona en esta rifa es {$max}.",
+            $quantity < 1 => 'Escribe una cantidad válida en números, *mayor que 0*.',
+            $quantity < $raffle->min_numbers_per_purchase => "La cantidad mínima para esta rifa es *{$raffle->min_numbers_per_purchase}*.",
+            $quantity > $max => "El máximo por persona en esta rifa es *{$max}*.",
             default => null,
         };
 
@@ -206,14 +206,14 @@ class PurchaseFlow
         $numbers = $parsedNumbers['numbers'];
 
         if (count($numbers) !== (int) $state->requested_quantity) {
-            return $retry("Debes elegir exactamente {$quantity} número(s).".PHP_EOL
+            return $retry("Debes elegir exactamente *{$quantity} número(s)*.".PHP_EOL
                 .'Ejemplo: '.$this->botMessages->renderNumberExamples($quantity, $raffle->normalizedNumberDigits()));
         }
 
         try {
             $purchase = $this->reserveNumbersAction->execute($customer, $raffle, $numbers, 'manual');
         } catch (InvalidArgumentException) {
-            return $retry('Uno o más números ya no están disponibles. Elige otros:');
+            return $retry('Uno o más números *ya no están disponibles*. Elige otros:');
         }
 
         return $this->botMessages->renderReservationConfirmation($purchase);
@@ -245,7 +245,7 @@ class PurchaseFlow
         }
 
         if ($state->purchase !== null && in_array($state->purchase->status, ['reserved', 'payment_submitted', 'under_review', 'rejected'], true)) {
-            return 'Ya tienes una compra en curso. Envía tu comprobante, espera la revisión o escribe CANCELAR si deseas liberar tu reserva actual antes de iniciar otra compra.';
+            return 'Ya tienes una compra en curso. Envía tu comprobante, espera la revisión o escribe *CANCELAR* si deseas liberar tu reserva actual antes de iniciar otra compra.';
         }
 
         $numbers = collect($intent->selected_numbers_json ?? [])
@@ -284,7 +284,7 @@ class PurchaseFlow
             return $this->start($state);
         }
 
-        return WhatsAppReply::make('Tu reserva venció y los números quedaron libres. ¿Quieres comprar de nuevo?', [
+        return WhatsAppReply::make('Tu reserva *venció* y los números quedaron libres. ¿Quieres comprar de nuevo?', [
             ['id' => 'expired_new_purchase', 'title' => 'Comprar de nuevo'],
             ['id' => 'expired_menu', 'title' => 'Menú'],
         ]);

@@ -453,7 +453,10 @@ a.chip-number:hover { background: #000; transform: translateY(-2px); }
 }
 .number-label { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .number-state { font-size: var(--step-small); line-height: 1.1; }
-.number-button[data-status="available"]:hover { background: #cfcfc8; }
+/* Solo con ratón: en el celular el último número tocado se quedaba gris aunque estuviera elegido. */
+@media (hover: hover) {
+    .number-button[data-status="available"]:not(.is-selected):hover { background: #cfcfc8; }
+}
 .number-button[data-status="available"]:active { transform: scale(0.96); }
 .number-button.is-selected { background: var(--ink); color: var(--paper); }
 .number-button.is-selected .number-state::before { content: "✓ "; }
@@ -481,6 +484,7 @@ a.chip-number:hover { background: #000; transform: translateY(-2px); }
 .picker-bar-selection strong { color: var(--accent); font-weight: inherit; line-height: 1.1; padding: 0.1em 0.35em; border: 1px solid var(--accent); }
 .picker-bar-help.picker-bar-count { color: #fff; font-weight: 700; }
 .picker-bar-help { font-size: var(--step-small); color: var(--night-muted); }
+.picker-bar-help .link { display: inline; min-height: 0; }
 .picker-bar .btn[aria-disabled="true"] { background: var(--night-2); color: var(--night-muted); }
 .feedback { font-size: var(--step-small); }
 .feedback:empty { display: none; }

@@ -67,7 +67,7 @@ class BotMessages
      */
     public function renderCollectNamePrompt(): string
     {
-        return 'Para generar tu boleto, responde con tu nombre completo, como aparece en tu cédula.';
+        return 'Para generar tu boleto, responde con tu *nombre completo*, como aparece en tu cédula.';
     }
 
     /**
@@ -86,7 +86,7 @@ class BotMessages
 
     public function renderMainMenu(): WhatsAppReply|string
     {
-        $body = 'Elige una opción:'.PHP_EOL
+        $body = self::bold('Elige una opción:').PHP_EOL
             .'1. Comprar boletos'.PHP_EOL
             .'2. Elegir mis números'.PHP_EOL
             .'3. Mis compras'.PHP_EOL
@@ -104,7 +104,7 @@ class BotMessages
 
     public function renderNoActiveRaffle(): WhatsAppReply
     {
-        return WhatsAppReply::make('Ahora mismo no tenemos una rifa a la venta.', [
+        return WhatsAppReply::make('Ahora mismo *no tenemos una rifa a la venta*.', [
             ['id' => 'menu_5', 'title' => 'Próxima rifa'],
             self::MENU_BUTTON,
         ]);
@@ -117,7 +117,7 @@ class BotMessages
     {
         $raffles = $raffles->values();
         $options = $raffles
-            ->map(fn (Raffle $raffle, int $index): string => ($index + 1).'. '.$raffle->title.PHP_EOL
+            ->map(fn (Raffle $raffle, int $index): string => ($index + 1).'. '.self::bold($raffle->title).PHP_EOL
                 .'   '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).' por número. '
                 .$this->formatRaffleDrawDate($raffle))
             ->implode(PHP_EOL);
@@ -138,8 +138,8 @@ class BotMessages
     {
         return $this->withQuantityButtons(
             $raffle,
-            $raffle->title.PHP_EOL
-                .'Valor por número: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).PHP_EOL.PHP_EOL
+            self::bold($raffle->title).PHP_EOL
+                .'Valor por número: '.self::bold($this->formatMoneyWithoutDecimals($raffle->price_per_number)).PHP_EOL.PHP_EOL
                 .'¿Cuántos números quieres? Toca una opción.',
         );
     }
@@ -163,8 +163,8 @@ class BotMessages
     public function renderChooseMode(Raffle $raffle, int $quantity, ?Customer $customer = null): WhatsAppReply
     {
         [$question, $random] = $quantity === 1
-            ? ['¿Cómo quieres tu número? Escógelo tú:', 'O recibe uno al azar:']
-            : ['¿Cómo quieres tus números? Escógelos tú:', 'O recíbelos al azar:'];
+            ? ['¿Cómo quieres tu número? *Escógelo tú:*', 'O recibe uno *al azar:*']
+            : ['¿Cómo quieres tus números? *Escógelos tú:*', 'O recíbelos *al azar:*'];
 
         return WhatsAppReply::link(
             $question,
@@ -176,7 +176,7 @@ class BotMessages
 
     public function renderNumberSelectionPrompt(Raffle $raffle, int $quantity, ?Customer $customer = null, ?string $body = null): WhatsAppReply
     {
-        $body ??= $quantity === 1 ? 'Escoge tu número:' : "Escoge tus {$quantity} números:";
+        $body ??= $quantity === 1 ? 'Escoge *tu número:*' : "Escoge *tus {$quantity} números:*";
 
         return WhatsAppReply::link($body, 'Elegir números', $this->numberPickerUrl($raffle, $quantity, $customer));
     }
@@ -213,10 +213,10 @@ class BotMessages
         $reservedNumbers = $purchase->numbers->pluck('number')->implode(', ');
         $paymentInstructions = $this->renderPaymentInstructionsList($purchase);
 
-        $message = 'Listo. Tu reserva fue creada correctamente.'.PHP_EOL.PHP_EOL
-            .'Números reservados: '.$this->bold($reservedNumbers).PHP_EOL
+        $message = 'Listo. Tu reserva fue *creada correctamente*.'.PHP_EOL.PHP_EOL
+            .'Números reservados: '.self::bold($reservedNumbers).PHP_EOL
             .'Código de tu compra: '.$purchase->referenceCode().PHP_EOL
-            .'Total a pagar: '.$this->formatMoneyWithoutDecimals($purchase->total_amount);
+            .'Total a pagar: '.self::bold($this->formatMoneyWithoutDecimals($purchase->total_amount));
 
         if ($paymentInstructions !== '') {
             $message .= PHP_EOL.PHP_EOL.$paymentInstructions;
@@ -231,25 +231,27 @@ class BotMessages
     /**
      * Negrita de WhatsApp: *texto*. Un asterisco dentro del texto la rompería.
      */
-    protected function bold(string $text): string
+    public static function bold(string $text): string
     {
-        return '*'.trim(str_replace('*', '', $text)).'*';
+        $text = trim(str_replace('*', '', $text));
+
+        return $text === '' ? '' : '*'.$text.'*';
     }
 
-    public function renderPaymentWaitingReminder(?Purchase $purchase, string $intro = 'Aún estamos esperando tu comprobante de pago.'): WhatsAppReply
+    public function renderPaymentWaitingReminder(?Purchase $purchase, string $intro = 'Aún estamos esperando tu *comprobante de pago*.'): WhatsAppReply
     {
         $body = (! $purchase instanceof Purchase)
             ? 'Envía tu comprobante de pago por imagen en este chat para continuar.'
             : (function () use ($purchase, $intro): string {
                 $paymentInstructions = $this->renderPaymentInstructionsList($purchase);
                 if ($paymentInstructions === '') {
-                    return $intro.' Envía una foto clara del comprobante por este chat.';
+                    return $intro.' Envía una *foto clara del comprobante* por este chat.';
                 }
 
                 return $intro.PHP_EOL.PHP_EOL
                     .'Te recuerdo las opciones de pago disponibles para esta compra:'.PHP_EOL.PHP_EOL
                     .$paymentInstructions.PHP_EOL.PHP_EOL
-                    .'Cuando completes el pago, envía una foto clara del comprobante por este chat.';
+                    .'Cuando completes el pago, envía una *foto clara del comprobante* por este chat.';
             })();
 
         return WhatsAppReply::make($body, [
@@ -306,10 +308,10 @@ class BotMessages
 
         if ($index !== null) {
             $lines[] = $name !== ''
-                ? $this->bold("{$index}. {$name}")
-                : $this->bold("{$index}. Método de pago");
+                ? self::bold("{$index}. {$name}")
+                : self::bold("{$index}. Método de pago");
         } elseif ($name !== '') {
-            $lines[] = $this->bold($name);
+            $lines[] = self::bold($name);
         }
 
         if ($accountHolder !== '') {
@@ -317,7 +319,7 @@ class BotMessages
         }
 
         if ($accountReference !== '') {
-            $lines[] = 'Número de cuenta: '.$this->bold($accountReference);
+            $lines[] = 'Número de cuenta: '.self::bold($accountReference);
         }
 
         foreach ($details as $key => $value) {
@@ -335,7 +337,7 @@ class BotMessages
 
             // Cuentas, llaves y teléfonos a los que se paga.
             $isAccount = strlen((string) preg_replace('/\D/', '', $normalizedValue)) >= 5;
-            $lines[] = $label.': '.($isAccount ? $this->bold($normalizedValue) : $normalizedValue);
+            $lines[] = $label.': '.($isAccount ? self::bold($normalizedValue) : $normalizedValue);
         }
 
         if ($instructions !== '') {
@@ -355,7 +357,7 @@ class BotMessages
             ->get();
 
         if ($purchases->isEmpty()) {
-            return WhatsAppReply::make('Aún no tienes compras registradas.', [self::BUY_BUTTON, self::MENU_BUTTON]);
+            return WhatsAppReply::make('Aún *no tienes compras registradas*.', [self::BUY_BUTTON, self::MENU_BUTTON]);
         }
 
         $summary = $purchases
@@ -363,9 +365,9 @@ class BotMessages
                 $numbers = $purchase->numbers->pluck('number')->implode(', ') ?: '-';
                 $title = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'Rifa';
 
-                return "• {$title}".PHP_EOL
+                return '• '.self::bold($title).PHP_EOL
                     ."  Números: {$numbers}".PHP_EOL
-                    .'  Estado: '.self::purchaseStatusText($purchase->status);
+                    .'  Estado: '.self::bold(self::purchaseStatusText($purchase->status));
             })
             ->implode(PHP_EOL.PHP_EOL);
 
@@ -400,9 +402,9 @@ class BotMessages
         }
 
         $summary = $raffles
-            ->map(fn (Raffle $raffle): string => 'Estado actual de '.$raffle->title.':'.PHP_EOL.PHP_EOL
+            ->map(fn (Raffle $raffle): string => 'Estado actual de '.self::bold($raffle->title).':'.PHP_EOL.PHP_EOL
                 .'- '.$this->formatLotteryReference($raffle).PHP_EOL
-                .'- Fecha: '.$this->formatRaffleDrawDate($raffle))
+                .'- Fecha: '.self::bold($this->formatRaffleDrawDate($raffle)))
             ->implode(PHP_EOL.PHP_EOL);
 
         return WhatsAppReply::make($summary, [self::BUY_BUTTON, self::MENU_BUTTON]);
@@ -434,26 +436,26 @@ class BotMessages
         $raffle = $this->botRaffles->getUpcomingRaffle();
 
         return WhatsAppReply::make(
-            ($raffle !== null ? 'La próxima rifa: '.$raffle->title.'.' : 'Pronto anunciaremos la próxima rifa.').PHP_EOL
-                .'Si quieres obtener un descuento del '.RaffleInterest::DISCOUNT_PERCENT.'%, toca el botón para registrarte.',
+            ($raffle !== null ? 'La próxima rifa: '.self::bold($raffle->title).'.' : 'Pronto anunciaremos la próxima rifa.').PHP_EOL
+                .'Si quieres obtener un *descuento del '.RaffleInterest::DISCOUNT_PERCENT.'%*, toca el botón para registrarte.',
             [['id' => 'raffle_interest', 'title' => 'Registrarme'], self::MENU_BUTTON],
         );
     }
 
     public function renderProofReceived(): string
     {
-        return 'Hemos recibido tu comprobante y tu compra está en revisión.';
+        return 'Hemos *recibido tu comprobante* y tu compra está *en revisión*.';
     }
 
     public function renderReplaceHint(): string
     {
-        return 'Si necesitas reemplazar el comprobante antes de la revisión, escribe REEMPLAZAR y envía el nuevo comprobante.';
+        return 'Si necesitas reemplazar el comprobante antes de la revisión, escribe *REEMPLAZAR* y envía el nuevo comprobante.';
     }
 
     public function renderInterestRegistered(Customer $customer, ?Raffle $raffle): WhatsAppReply
     {
         return WhatsAppReply::make(
-            'Listo, '.$customer->name.'. Quedaste en la lista para '.($raffle?->title ?? 'la próxima rifa').'. Te avisaremos por este chat.',
+            'Listo, '.$customer->name.'. Quedaste *en la lista* para '.($raffle?->title ?? 'la próxima rifa').'. Te avisaremos por este chat.',
             [self::BUY_BUTTON, self::MENU_BUTTON],
         );
     }
@@ -530,7 +532,7 @@ class BotMessages
             ->where('is_visible', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(fn (PaymentMethod $paymentMethod): string => "- {$paymentMethod->name}: {$paymentMethod->account_reference}")
+            ->map(fn (PaymentMethod $paymentMethod): string => '- '.$paymentMethod->name.': '.self::bold((string) $paymentMethod->account_reference))
             ->implode(PHP_EOL);
 
         return $methods !== ''

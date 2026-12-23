@@ -118,8 +118,8 @@ class ProcessIncomingWhatsappMessageAction
             }
 
             if ($humanResult !== null) {
-                $reply = 'Tu mensaje quedó registrado y un asesor te responderá por este chat lo antes posible.'.PHP_EOL.PHP_EOL
-                    .'Si prefieres volver a las opciones automáticas, escribe MENU.';
+                $reply = 'Tu mensaje quedó registrado y *un asesor te responderá* por este chat lo antes posible.'.PHP_EOL.PHP_EOL
+                    .'Si prefieres volver a las opciones automáticas, escribe *MENU*.';
             }
         }
 
@@ -398,8 +398,8 @@ class ProcessIncomingWhatsappMessageAction
             return $this->resolvePublishedContentAction->byKey(
                 'system.handoff.requested',
                 [],
-                'Listo, un asesor te atenderá por este chat lo antes posible.'.PHP_EOL.PHP_EOL
-                .'Mientras tanto el asistente automático queda en pausa. Si prefieres volver a las opciones automáticas, escribe MENU.',
+                'Listo, *un asesor te atenderá* por este chat lo antes posible.'.PHP_EOL.PHP_EOL
+                .'Mientras tanto el asistente automático queda en pausa. Si prefieres volver a las opciones automáticas, escribe *MENU*.',
             );
         }
 
@@ -421,12 +421,12 @@ class ProcessIncomingWhatsappMessageAction
 
                     return 'Para evitar que pierdas tu reserva por error, este chat no puede cancelarla automáticamente.'.PHP_EOL.PHP_EOL
                         .$hint.PHP_EOL.PHP_EOL
-                        .'Si necesitas ayuda, escribe ASESOR y te atendemos personalmente. Para volver al listado principal escribe MENU.';
+                        .'Si necesitas ayuda, escribe *ASESOR* y te atendemos personalmente. Para volver al listado principal escribe *MENU*.';
                 })();
             }
 
             return 'Actualmente no tienes una reserva activa en curso.'.PHP_EOL.PHP_EOL
-                .'Para volver al menú principal escribe MENU.';
+                .'Para volver al menú principal escribe *MENU*.';
         }
 
         if ($this->botKeywords->isTicketRequest($normText)) {
@@ -488,7 +488,7 @@ class ProcessIncomingWhatsappMessageAction
             'purchase_select_numbers' => $this->purchaseFlow->handlePurchaseSelectNumbers($customer, $state, $text),
             'purchase_payment_instructions', 'purchase_rejected' => $this->paymentFlow->handlePaymentProofStep($customer, $state, $inboundMessage),
             'purchase_under_review' => $this->paymentFlow->handlePurchaseUnderReview($customer, $state, $inboundMessage, $normText),
-            'purchase_paid' => 'Tu compra ya fue aprobada. Para ver tu boleto escribe VER BOLETO, o escribe MENU para ver las opciones.',
+            'purchase_paid' => 'Tu compra ya fue *aprobada*. Para ver tu boleto escribe *VER BOLETO*, o escribe *MENU* para ver las opciones.',
             'purchase_expired' => $this->purchaseFlow->handleExpiredState($state, $text),
             'onboarding_collect_name' => $this->onboardingFlow->handleCollectName($customer, $state, $rawText, $inboundMessage)
                 ?? $this->finishDataCollection($customer, $state),
@@ -516,12 +516,12 @@ class ProcessIncomingWhatsappMessageAction
             return null;
         }
 
-        $hint = 'Escríbeme lo que necesitas, escribe MENU para ver las opciones o ASESOR para hablar con una persona.';
+        $hint = 'Escríbeme lo que necesitas, escribe *MENU* para ver las opciones o *ASESOR* para hablar con una persona.';
 
         if ($expectingProof) {
             return match ($type) {
-                'document' => 'Recibimos tu archivo, pero solo podemos tomar comprobantes en foto o PDF. Envía una foto clara o el PDF del comprobante.',
-                default => 'Para continuar necesitamos el comprobante de pago en foto o PDF. Envíalo por este chat cuando lo tengas.',
+                'document' => 'Recibimos tu archivo, pero solo podemos tomar comprobantes en *foto o PDF*. Envía una foto clara o el PDF del comprobante.',
+                default => 'Para continuar necesitamos el comprobante de pago en *foto o PDF*. Envíalo por este chat cuando lo tengas.',
             };
         }
 

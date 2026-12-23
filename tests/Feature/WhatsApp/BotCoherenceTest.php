@@ -36,7 +36,7 @@ class BotCoherenceTest extends TestCase
         $this->assertSame(['Métodos de pago', 'Mis compras', 'Hablar con asesor'], array_column($help->json('responses.0.reply_buttons'), 'title'));
 
         $this->assertStringContainsString('pagar', $this->button('help_2')->json('responses.0.reply'));
-        $this->assertStringContainsString('Aún no tienes compras', $this->button('help_3')->json('responses.0.reply'));
+        $this->assertStringContainsString('*no tienes compras registradas*', $this->button('help_3')->json('responses.0.reply'));
         $this->assertNull($state->fresh()->handoff_status);
 
         $this->assertStringContainsString('asesor', $this->button('help_4')->json('responses.0.reply'));

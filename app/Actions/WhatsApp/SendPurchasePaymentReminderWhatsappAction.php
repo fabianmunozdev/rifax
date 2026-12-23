@@ -49,8 +49,8 @@ class SendPurchasePaymentReminderWhatsappAction
                 'campaign_type' => 'purchase_payment_reminder',
             ],
             fallback: $purchase->status === 'rejected'
-                ? 'Hola {customer_name}, el ultimo comprobante para {raffle_title} no pudo ser aprobado. Puedes enviar un nuevo comprobante por este chat para conservar tu compra.'
-                : 'Hola {customer_name}, tu compra en {raffle_title} sigue pendiente de pago. Si deseas conservar tus números, comparte tu comprobante por este chat antes de {reservation_expires_at}.',
+                ? 'Hola {customer_name}, el ultimo comprobante para {raffle_title} *no pudo ser aprobado*. Puedes enviar un nuevo comprobante por este chat para conservar tu compra.'
+                : 'Hola {customer_name}, tu compra en {raffle_title} sigue *pendiente de pago*. Si deseas conservar tus números, comparte tu comprobante por este chat antes de *{reservation_expires_at}*.',
             dedupHours: 12,
             templateDefaults: [
                 'template_name' => 'purchase_payment_reminder',

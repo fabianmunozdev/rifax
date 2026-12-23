@@ -154,7 +154,7 @@ class HumanHandoffTest extends TestCase
         $this->assertDatabaseHas('whatsapp_messages', [
             'direction' => 'outbound',
             'sent_by_user_id' => $agent->id,
-            'body_text' => 'Gracias por escribirnos. Te devolvemos al asistente automático; escribe MENU cuando quieras ver las opciones.',
+            'body_text' => 'Gracias por escribirnos. Te devolvemos al asistente automático; escribe *MENU* cuando quieras ver las opciones.',
         ]);
         $this->assertDatabaseHas('admin_audit_logs', ['event' => 'conversation.handoff_released']);
     }

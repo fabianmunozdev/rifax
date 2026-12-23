@@ -37,7 +37,7 @@ class TicketFlow
         $menu = [['id' => 'paid_menu', 'title' => 'Menú']];
 
         if ($tickets->isEmpty()) {
-            return WhatsAppReply::make('Aún no tienes un boleto disponible. Lo recibirás por este chat cuando aprobemos tu pago.', [
+            return WhatsAppReply::make('Aún *no tienes un boleto disponible*. Lo recibirás por este chat cuando aprobemos tu pago.', [
                 ['id' => 'menu_3', 'title' => 'Mis compras'],
                 ...$menu,
             ]);
@@ -71,7 +71,7 @@ class TicketFlow
     protected function describe(Purchase $purchase): string
     {
         return '• '.($purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'Rifa').PHP_EOL
-            .'  Boleto: '.$purchase->ticket->code.PHP_EOL
+            .'  Boleto: '.BotMessages::bold($purchase->ticket->code).PHP_EOL
             .'  Números: '.($purchase->numbers->pluck('number')->implode(', ') ?: '-');
     }
 }
