@@ -25,10 +25,6 @@
         $logoUrl = filled($company?->logo_path) ? asset('storage/' . ltrim($company->logo_path, '/')) : null;
         $ticketImageUrl = data_get($payload, 'ticket.image_url');
         $numbers = collect(data_get($payload, 'numbers', []));
-        $supportPhoneDigits = preg_replace('/\D+/', '', (string) ($company?->support_phone ?? ''));
-        $supportUrl = $supportPhoneDigits !== ''
-            ? 'https://wa.me/' . $supportPhoneDigits . '?text=' . rawurlencode('Hola, necesito ayuda con mi boleto ' . data_get($payload, 'ticket.code'))
-            : null;
     @endphp
     <meta name="theme-color" content="#181715">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,15 +48,13 @@
     <div class="result">
         <article class="result-card paper ticket">
             <div class="result-body">
-                <h1 class="head num">{{ data_get($payload, 'ticket.code') }}</h1>
-                <p class="lead"><span class="status-pill {{ $statusClass }}">{{ $statusLabel }}</span> Boleto validado de {{ data_get($payload, 'raffle.title') }}. Se juega con la {{ data_get($payload, 'raffle.lottery_name') ?: 'lotería por confirmar' }}@if (data_get($payload, 'raffle.lottery_draw_number')), sorteo {{ data_get($payload, 'raffle.lottery_draw_number') }}@endif.</p>
+                <h1 class="head">{{ data_get($payload, 'raffle.title') }}</h1>
+                <p class="result-status"><span class="status-pill {{ $statusClass }}">{{ $statusLabel }}</span></p>
+                <p class="lead">Se juega con la {{ data_get($payload, 'raffle.lottery_name') ?: 'lotería por confirmar' }}@if (data_get($payload, 'raffle.lottery_draw_number')), sorteo {{ data_get($payload, 'raffle.lottery_draw_number') }}@endif{{ $drawText ? ', el '.$drawText : '. Fecha por confirmar.' }}{{ $drawText && ! str_ends_with($drawText, '.') ? '.' : '' }}</p>
 
                 <div class="result-actions" style="margin-top: 1.75rem">
                     @if ($ticketImageUrl)
                         <a class="btn btn-accent" href="{{ $ticketImageUrl }}" target="_blank" rel="noopener noreferrer">Abrir imagen del boleto</a>
-                    @endif
-                    @if ($supportUrl)
-                        <a class="link" href="{{ $supportUrl }}" target="_blank" rel="noopener noreferrer">Solicitar ayuda por WhatsApp</a>
                     @endif
                 </div>
 
@@ -73,11 +67,6 @@
                     @endforelse
                 </div>
 
-                <dl class="result-facts num">
-                    <div><dt>Sorteo</dt><dd>{{ $drawText ?: 'Por confirmar' }}</dd></div>
-                    <div><dt>Versión del boleto</dt><dd>v{{ data_get($payload, 'ticket.version') }}</dd></div>
-                </dl>
-
                 @if ($ticketImageUrl)
                     <figure class="result-image">
                         <img src="{{ $ticketImageUrl }}" alt="Boleto {{ data_get($payload, 'ticket.code') }}" loading="lazy">
@@ -88,7 +77,8 @@
             </div>
 
             <div class="result-stub perforated notches">
-                <p>Guarda este enlace para consultar tu boleto cuando quieras. Esta página no muestra datos personales del comprador.</p>
+                <p class="num">Versión del boleto: v{{ data_get($payload, 'ticket.version') }}</p>
+                <p class="head num result-code">{{ data_get($payload, 'ticket.code') }}</p>
             </div>
         </article>
     </div>

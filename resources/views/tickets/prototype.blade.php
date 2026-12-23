@@ -9,11 +9,9 @@
             return '$'.number_format($amount, 0, ',', '.');
         };
         $customerName = trim((string) ($customer['name'] ?? ''));
-        $customerPhone = trim((string) ($customer['phone'] ?? ''));
-        $customerDoc = trim((string) ($customer['document_number'] ?? ''));
+        $customerPhone = trim((string) ($customer['contact'] ?? ''));
         $customerSeller = trim((string) ($customer['seller'] ?? ''));
         $customerCity = trim((string) ($customer['city'] ?? ''));
-        $supportPhone = trim((string) ($brand['support_phone'] ?? ''));
     @endphp
     <style>
         * { box-sizing: border-box; }
@@ -208,24 +206,24 @@
         }
         .prize::before { left: 14px; }
         .prize::after { right: 14px; }
-        .prize-title {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 900;
-            letter-spacing: 0.28em;
+        .brand-logo { display: block; width: auto; height: auto; max-width: 240px; max-height: 118px; margin: 0 auto 8px; }
+        .prize-lottery {
+            margin: 8px 0 0;
+            padding: 0 44px;
+            font-size: 15px;
+            font-weight: 800;
             color: #ffe8ae;
-            text-transform: uppercase;
-            text-shadow: 0 3px 10px rgba(0,0,0,0.4);
         }
         .prize-sub {
-            margin: 6px 0 0;
+            margin: 8px 0 0;
+            padding: 0 44px;
             font-size: 13px;
             font-weight: 600;
             color: rgba(255, 232, 174, 0.82);
             letter-spacing: 0.04em;
         }
         .prize-prize {
-            margin: 10px 0 2px;
+            margin: 0;
             font-size: 22px;
             font-weight: 800;
             line-height: 1.15;
@@ -430,6 +428,8 @@
             flex-direction: column;
             gap: 5px;
         }
+        .field--wide { grid-column: 1 / -1; }
+
         .field-label {
             font-size: 10px;
             font-weight: 700;
@@ -564,19 +564,27 @@
         </div>
 
         <section class="ticket" aria-label="Boleto premium {{ $ticket['code'] }}">
+            @if (filled($brand['logo'] ?? null))
+                <img class="brand-logo" src="{{ $brand['logo'] }}" alt="">
+            @else
             <div class="crest" aria-hidden="true">
                 <svg class="crest-star" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M12 2.5l2.6 5.5 6.1.7-4.5 4.2 1.2 6L12 16l-5.4 2.9 1.2-6L3.3 8.7l6.1-.7L12 2.5z" fill="#ffe8ae" stroke="#b38c1e" stroke-width="0.6" stroke-linejoin="round"/>
                 </svg>
                 <div class="crest-inner">{{ strtoupper(substr($brand['name'] ?? 'R', 0, 1)) }}</div>
             </div>
+            @endif
 
             <div class="brand-wordmark">{{ $brand['name'] }}</div>
 
             <div class="prize">
-                <h2 class="prize-title">Premio Mayor</h2>
-                <p class="prize-sub">Ganador según resultado oficial del sorteo</p>
-                <p class="prize-prize">{{ $raffle['title'] }}</p>
+                <h2 class="prize-prize">{{ $raffle['title'] }}</h2>
+                @if (filled($raffle['lottery_text'] ?? null))
+                    <p class="prize-sub">{{ $raffle['lottery_text'] }}</p>
+                @endif
+                @if (filled($raffle['lottery_line'] ?? null))
+                    <p class="prize-lottery">{{ $raffle['lottery_line'] }}</p>
+                @endif
             </div>
 
             <div class="section-title">
@@ -597,7 +605,7 @@
             <div class="info">
                 <div class="info-box">
                     <div class="info-label">Lotería</div>
-                    <div class="info-value">{{ $raffle['draw_reference'] }}</div>
+                    <div class="info-value">{{ ($raffle['lottery_name'] ?? '') ?: $raffle['draw_reference'] }}</div>
                 </div>
                 <div class="info-box">
                     <div class="info-label">Fecha Sorteo</div>
@@ -621,23 +629,19 @@
             </div>
 
             <p class="fine-print">
-                {{ $raffle['description'] }} Este boleto es válido únicamente para el sorteo indicado y ampara los números aquí registrados a nombre del titular. Conserva este comprobante; en caso de premio, será requerido junto con la cédula de ciudadanía del comprador. Soporte: {{ $supportPhone !== '' ? $supportPhone : 'Canales oficiales de la marca' }}.
+                {{ $raffle['description'] }} Este boleto es válido únicamente para el sorteo indicado y ampara los números aquí registrados a nombre del titular. Conserva este comprobante; en caso de premio, será requerido junto con la cédula de ciudadanía del comprador.
             </p>
 
             <hr class="divider" />
 
             <div class="buyer">
-                <div class="field">
+                <div class="field field--wide">
                     <span class="field-label">Nombre</span>
                     <span class="field-value">{{ $customerName }}</span>
                 </div>
                 <div class="field">
-                    <span class="field-label">Celular</span>
+                    <span class="field-label">{{ $customer['contact_label'] ?? 'Celular' }}</span>
                     <span class="field-value">{{ $customerPhone }}</span>
-                </div>
-                <div class="field">
-                    <span class="field-label">Documento</span>
-                    <span class="field-value">{{ $customerDoc }}</span>
                 </div>
                 <div class="field">
                     <span class="field-label">Ciudad</span>
@@ -664,7 +668,7 @@
                     </div>
                     <div class="ticket-code">Código del boleto: <strong>{{ $ticket['code'] }}</strong></div>
                     <div class="ticket-meta">
-                        <div>Sorteo: <b>{{ $ticket['boleta'] }}</b></div>
+                        <div>Boleta: <b>{{ $ticket['boleta'] }}</b></div>
                         <div>Serie: <b>{{ $ticket['serie'] }}</b></div>
                         <div>Números: <b>{{ $purchase['quantity'] }}</b></div>
                         <div>Valor: <b>{{ $fmt($purchase['total_amount']) }}</b></div>

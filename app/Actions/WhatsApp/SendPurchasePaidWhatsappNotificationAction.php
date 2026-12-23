@@ -82,17 +82,24 @@ class SendPurchasePaidWhatsappNotificationAction
             return;
         }
 
-        $reply = WhatsAppReply::make($bodyText, [
-            ...($purchase->ticket !== null ? [['id' => 'view_ticket:'.$purchase->ticket->id, 'title' => 'Ver boleto']] : []),
-            BotMessages::LEGAL_BUTTON,
-            BotMessages::MENU_BUTTON,
-        ]);
-
-        $this->queueReply($purchase, $reply);
+        $this->queueReply($purchase, self::reply($bodyText, $purchase->ticket?->public_url));
     }
 
     /**
-     * Pago aprobado pero falta el nombre o la cédula: se confirma el pago y se piden.
+     * "Ver boleto" abre la página de una vez; los otros botones van en un segundo
+     * mensaje porque WhatsApp no los admite junto a uno con enlace.
+     */
+    public static function reply(string $body, ?string $ticketUrl): WhatsAppReply
+    {
+        $buttons = [BotMessages::LEGAL_BUTTON, BotMessages::MENU_BUTTON];
+
+        return filled($ticketUrl)
+            ? WhatsAppReply::link($body, 'Ver boleto', $ticketUrl, WhatsAppReply::make('¿Necesitas algo más?', $buttons))
+            : WhatsAppReply::make($body, $buttons);
+    }
+
+    /**
+     * Pago aprobado pero falta el nombre: se confirma el pago y se pide.
      */
     public function askForData(Purchase $purchase, string $prompt): void
     {
@@ -111,6 +118,10 @@ class SendPurchasePaidWhatsappNotificationAction
             bodyText: $reply->messageBody(),
             payloadJson: $reply->toMessagePayload() + ['ticket_id' => $purchase->ticket?->id],
         );
+
+        if ($reply->followUp !== null) {
+            $this->queueReply($purchase, $reply->followUp);
+        }
     }
 
     protected function shouldUseTemplateBridge(Purchase $purchase): bool

@@ -21,8 +21,9 @@ final class WhatsAppReply implements \Stringable
     /**
      * @param  string  $body
      * @param  list<array{id?: string, title?: string, 0?: string, 1?: string}|string>  $buttons
+     * @param  self|null  $followUp  segundo mensaje, que se envía justo después de este
      */
-    public function __construct(string $body, array $buttons = [], ?array $link = null)
+    public function __construct(string $body, array $buttons = [], ?array $link = null, public readonly ?self $followUp = null)
     {
         $body = trim($body);
         if ($body === '') {
@@ -72,7 +73,7 @@ final class WhatsAppReply implements \Stringable
     public static function prefixed(string $prefix, self|string $reply): self|string
     {
         if ($reply instanceof self) {
-            return new self($prefix.$reply->body, $reply->buttons, $reply->link);
+            return new self($prefix.$reply->body, $reply->buttons, $reply->link, $reply->followUp);
         }
 
         return $prefix.$reply;
@@ -105,9 +106,9 @@ final class WhatsAppReply implements \Stringable
         return $this->link !== null && ! $this->isInteractive() ? $this->body.PHP_EOL.$this->link['url'] : $this->body;
     }
 
-    public static function link(string $body, string $title, string $url): self
+    public static function link(string $body, string $title, string $url, ?self $followUp = null): self
     {
-        return new self($body, [], ['title' => $title, 'url' => $url]);
+        return new self($body, [], ['title' => $title, 'url' => $url], $followUp);
     }
 
     /**

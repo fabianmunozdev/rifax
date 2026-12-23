@@ -31,6 +31,8 @@ class VerifyTicketTest extends TestCase
             'title' => 'Rifa Verificable',
             'lottery_name' => 'Loteria Demo',
             'lottery_draw_number' => '1234',
+            'draw_date' => now()->addMonth()->toDateString(),
+            'draw_time' => '23:00:00',
         ]);
 
         PaymentMethod::query()->create([
@@ -84,7 +86,11 @@ class VerifyTicketTest extends TestCase
 
         $publicPageResponse->assertOk()
             ->assertSee($ticket->code)
-            ->assertSee('Boleto validado')
+            ->assertSee('Se juega con la Loteria Demo, sorteo 1234, el '.now()->addMonth()->locale('es')->translatedFormat('j \d\e F \d\e Y').', 11:00 p. m.')
+            ->assertSeeInOrder(['Abrir imagen del boleto', 'Versión del boleto: v1', $ticket->code])
+            ->assertDontSee('Guarda este enlace')
+            ->assertDontSee('Boleto validado')
+            ->assertDontSee('Solicitar ayuda por WhatsApp')
             ->assertSee('Abrir imagen del boleto')
             ->assertDontSee('Cliente Privado')
             ->assertDontSee('+573001112233');

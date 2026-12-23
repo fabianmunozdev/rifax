@@ -62,12 +62,15 @@ class TicketPrototypeController extends Controller
         return [
             'brand' => [
                 'name' => (string) ($company?->trade_name ?: 'Rifax'),
-                'support_phone' => (string) ($company?->support_phone ?: ''),
+                'logo' => $company?->logoDataUri(),
                 'bot_phone' => (string) ($company?->whatsapp_bot_phone ?: ''),
             ],
             'raffle' => [
                 'title' => (string) ($purchase?->raffle_title_snapshot ?: $raffle?->title ?: 'Rifa'),
                 'description' => (string) ($raffle?->description ?: 'Boleto digital de participación validado por Rifax.'),
+                'lottery_text' => trim((string) $raffle?->lottery_text),
+                'lottery_name' => trim((string) $raffle?->lottery_name),
+                'lottery_line' => (string) $raffle?->lotteryLine(),
                 'draw_reference' => $this->buildLotteryReference($raffle),
                 'draw_date_text' => $this->formatDrawDateTime($raffle),
                 'price_per_number' => (int) round((float) ($raffle?->price_per_number ?? 0)),
@@ -86,8 +89,7 @@ class TicketPrototypeController extends Controller
             ],
             'customer' => [
                 'name' => (string) ($customer?->name ?: ''),
-                'phone' => (string) ($customer?->phone ?: ''),
-                'document_number' => (string) ($customer?->document_number ?: ''),
+                ...($customer?->ticketContact() ?? []),
                 'seller' => (string) ($purchase?->metadata_json['seller_name'] ?? ''),
                 'city' => (string) ($purchase?->metadata_json['city'] ?? ''),
             ],
@@ -101,7 +103,6 @@ class TicketPrototypeController extends Controller
     protected function buildMockPayload(): array
     {
         $brandName = 'Rifax';
-        $supportPhone = '+57 300 123 4567';
         $botPhone = '+57 300 987 6543';
         $raffleTitle = 'Rifa Casa Campestre Premium';
         $raffleDescription = 'Boleto digital oficial de participación. Al terminar el sorteo, el número ganador será publicado en nuestra página oficial y el ganador será contactado directamente.';
@@ -129,12 +130,15 @@ class TicketPrototypeController extends Controller
         return [
             'brand' => [
                 'name' => $brandName,
-                'support_phone' => $supportPhone,
+                'logo' => CompanySetting::query()->first()?->logoDataUri(),
                 'bot_phone' => $botPhone,
             ],
             'raffle' => [
                 'title' => $raffleTitle,
                 'description' => $raffleDescription,
+                'lottery_text' => 'Juega con las 2 últimas cifras del premio mayor',
+                'lottery_name' => $lotteryName,
+                'lottery_line' => "{$lotteryName} - Sorteo: {$drawNumber}",
                 'draw_reference' => $drawReference,
                 'draw_date_text' => $drawDateText,
                 'price_per_number' => $pricePerNumber,
@@ -153,8 +157,8 @@ class TicketPrototypeController extends Controller
             ],
             'customer' => [
                 'name' => 'Carlos Andrés Méndez',
-                'phone' => '573101234567',
-                'document_number' => '1.023.456.789',
+                'contact_label' => 'Usuario de WhatsApp',
+                'contact' => '@carlos.mendez',
                 'seller' => 'Laura Jiménez',
                 'city' => 'Bogotá, D.C.',
             ],

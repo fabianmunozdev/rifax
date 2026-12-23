@@ -80,12 +80,6 @@
         </ol>
     @if ($collapsible)
     </details>
-    <script>
-        // El enlace del encabezado abre el bloque plegado.
-        document.querySelectorAll('a[href="#premios-anticipados"]').forEach((link) => link.addEventListener('click', () => {
-            document.getElementById('premios-anticipados').open = true;
-        }));
-    </script>
     @else
     </div>
     @endif

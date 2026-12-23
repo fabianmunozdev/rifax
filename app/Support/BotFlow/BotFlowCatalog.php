@@ -4,6 +4,7 @@ namespace App\Support\BotFlow;
 
 use App\Actions\Content\ResolvePublishedContentAction;
 use App\Actions\WhatsApp\Bot\BotMessages;
+use App\Actions\WhatsApp\SendPurchasePaidWhatsappNotificationAction;
 use App\Models\Purchase;
 use App\Models\PurchaseNumber;
 use App\Models\Raffle;
@@ -37,6 +38,11 @@ class BotFlowCatalog
     {
         $raffle = $this->sampleRaffle();
         $purchase = $this->samplePurchase($raffle);
+        $approved = SendPurchasePaidWhatsappNotificationAction::reply(
+            $this->template('payment_approved_ticket', 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue exitoso. Tu boleto es el {ticket_code}.'),
+            url('/boleto/ejemplo'),
+        );
+        $chooseMode = $this->messages->renderChooseMode($raffle, 2);
 
         $this->messages->setGreeting(true);
         $upcoming = WhatsAppReply::make(
@@ -63,10 +69,9 @@ class BotFlowCatalog
                 $this->bot($this->messages->renderQuantityPrompt($raffle)),
                 $this->note('Los tres botones empiezan en el mínimo de la rifa. Para más, el cliente escribe la cantidad: debe ser mayor que 0 y no pasar del máximo.'),
                 $this->client('2'),
-                $this->bot($this->messages->renderChooseMode(), ['compra', 'compra-aleatoria']),
-                $this->client('Elegir yo'),
-                $this->bot(WhatsAppReply::link('Escoge tus 2 números:', 'Elegir números', url('/rifa/ejemplo'))),
-                $this->note('El botón abre la página. El cliente escoge, confirma, y el bot le escribe en el chat:'),
+                $this->bot($chooseMode),
+                $this->bot($chooseMode->followUp, ['compra-aleatoria']),
+                $this->note('"Elegir yo" abre la página de una vez. El cliente escoge, confirma, y el bot le escribe en el chat:'),
                 $this->bot($this->messages->renderReservationConfirmation($purchase)),
                 $this->note('Desde aquí corre el tiempo de la reserva. Todavía no se le han pedido datos.', [['Envía el comprobante', 'pago'], ['Se acaba el tiempo', 'vencida']]),
             ]),
@@ -87,14 +92,12 @@ class BotFlowCatalog
             $this->flow('pago', 'Pago y boleto', 'Comprobante, revisión y aprobación.', [
                 $this->client('Foto del comprobante', 'image'),
                 $this->bot($this->messages->renderProofReceived()."\n\n".$this->messages->renderReplaceHint()),
-                $this->note('Si es su primera compra, aquí se le piden los datos del boleto.', [['Primera compra', 'datos']]),
+                $this->note('Si es su primera compra, aquí se le pide el nombre para el boleto.', [['Primera compra', 'datos']]),
                 $this->note('El equipo revisa el comprobante en el panel.', [['Lo aprueba', 'pago'], ['Lo rechaza', 'rechazado'], ['El cliente lo cambia', 'reemplazo']]),
-                $this->bot(WhatsAppReply::make(
-                    $this->template('payment_approved_ticket', 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue exitoso. Tu boleto es el {ticket_code}.'),
-                    [['id' => 'view_ticket', 'title' => 'Ver boleto'], BotMessages::LEGAL_BUTTON, BotMessages::MENU_BUTTON],
-                ), ['pago', 'menu', 'inicio']),
-                $this->step('bot', 'Imagen del boleto, sin texto', 'document'),
-                $this->client('Ver boleto'),
+                $this->bot($approved),
+                $this->bot($approved->followUp, ['menu', 'inicio']),
+                $this->note('"Ver boleto" abre la página del boleto de una vez. Si más adelante lo pide por el chat:'),
+                $this->client('VER BOLETO'),
                 $this->bot(WhatsAppReply::link("Este es tu boleto:\n\n• ".self::RAFFLE."\n  Boleto: ME-000123\n  Números: 315, 482", 'Ver boleto', url('/boleto/ejemplo'))),
             ]),
 
@@ -102,11 +105,9 @@ class BotFlowCatalog
                 $this->client('Foto del comprobante', 'image'),
                 $this->bot($this->messages->renderProofReceived()."\n\n".$this->messages->renderCollectNamePrompt()),
                 $this->client('Ana Pérez'),
-                $this->bot($this->messages->renderCollectDocumentPrompt()),
-                $this->client('1020304050'),
                 $this->bot("Gracias, Ana Pérez. Tu compra está en revisión. Te enviaremos el boleto por este chat.\n\n".$this->messages->renderReplaceHint()),
-                $this->note('Enviar los datos es la autorización: queda guardado el mensaje que se le mostró, su respuesta, la fecha y la hora. Si no responde, sus números siguen a salvo y se le piden otra vez al aprobar el pago.', [['Sigue', 'pago']]),
-                $this->note('Si prefiere no darlos:'),
+                $this->note('La autorización de datos va en el mensaje de la reserva: queda guardado ese mensaje, su respuesta, la fecha y la hora. Si no responde, sus números siguen a salvo y se le pide el nombre otra vez al aprobar el pago.', [['Sigue', 'pago']]),
+                $this->note('Si prefiere no darlo:'),
                 $this->client('No acepto'),
                 $this->bot($this->messages->renderWelcome('Entendido, no pediremos más datos. Tu compra sigue igual. Si tienes dudas, escribe ASESOR.'), ['compra', 'inicio']),
             ]),
@@ -159,7 +160,7 @@ class BotFlowCatalog
                 $this->bot($upcoming, ['proxima', 'inicio']),
                 $this->client('Registrarme'),
                 $this->note('Si ya dio su nombre en otra compra, este paso se salta. El teléfono es el de su WhatsApp:'),
-                $this->bot("Para registrarte, responde con tu nombre y apellido.\n\n".BotMessages::DATA_CONSENT_NOTICE),
+                $this->bot("Para registrarte, responde con tu nombre completo, como aparece en tu cédula.\n\n".BotMessages::DATA_CONSENT_NOTICE),
                 $this->client('Ana Pérez'),
                 $this->bot(WhatsAppReply::make(
                     'Listo, Ana Pérez. Quedaste en la lista para Casco KYT. Te avisaremos por este chat.',

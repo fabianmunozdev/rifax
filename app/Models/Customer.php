@@ -73,6 +73,18 @@ class Customer extends Model
         return self::isWhatsappUserId($this->wa_user_id) ? $this->wa_user_id : null;
     }
 
+    /**
+     * Contacto que se muestra en el boleto: el celular o, si WhatsApp no lo comparte, el nombre de usuario.
+     *
+     * @return array{contact_label: string, contact: string}
+     */
+    public function ticketContact(): array
+    {
+        return blank($this->phone) && filled($this->wa_username)
+            ? ['contact_label' => 'Usuario de WhatsApp', 'contact' => '@'.ltrim($this->wa_username, '@')]
+            : ['contact_label' => 'Celular', 'contact' => (string) $this->phone];
+    }
+
     public static function normalizePhone(mixed $value): ?string
     {
         $digits = (string) preg_replace('/\D+/', '', (string) $value);

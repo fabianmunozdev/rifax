@@ -19,7 +19,10 @@ use Illuminate\Support\Str;
  */
 class BotMessages
 {
-    /** Se muestra al pedir los datos: enviarlos es la autorización, y el mensaje queda como evidencia. */
+    /** Va en el mensaje de la reserva y queda como evidencia de la autorización de datos. */
+    public const PAYMENT_CONSENT_NOTICE = 'Al pagar aceptas los términos y el tratamiento de tus datos. Consúltalos en el menú, opción 6.';
+
+    /** Para quien se registra a la próxima rifa sin haber comprado: enviar el nombre es la autorización. */
     public const DATA_CONSENT_NOTICE = 'Al enviar tus datos autorizas su tratamiento para gestionar tu participación. Puedes consultar la política en el menú, opción 6.';
 
     public const NOT_UNDERSTOOD = 'No entendí tu mensaje. Elige una opción:';
@@ -59,16 +62,12 @@ class BotMessages
         return WhatsAppReply::make($body, [self::BUY_BUTTON, self::MENU_BUTTON]);
     }
 
-    public function renderCollectNamePrompt(bool $withConsentNotice = true): WhatsAppReply|string
+    /**
+     * Sin aviso de datos: el cliente ya lo vio en el mensaje de la reserva, antes de pagar.
+     */
+    public function renderCollectNamePrompt(): string
     {
-        return 'Para generar tu boleto, responde con tu nombre y apellido.'
-            .($withConsentNotice ? PHP_EOL.PHP_EOL.self::DATA_CONSENT_NOTICE : '');
-    }
-
-    public function renderCollectDocumentPrompt(bool $withConsentNotice = false): WhatsAppReply|string
-    {
-        return 'Ahora responde con tu número de cédula (solo números).'
-            .($withConsentNotice ? PHP_EOL.PHP_EOL.self::DATA_CONSENT_NOTICE : '');
+        return 'Para generar tu boleto, responde con tu nombre completo, como aparece en tu cédula.';
     }
 
     /**
@@ -140,9 +139,7 @@ class BotMessages
         return $this->withQuantityButtons(
             $raffle,
             $raffle->title.PHP_EOL
-                .'Valor por número: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).PHP_EOL
-                .$this->formatLotteryReference($raffle).PHP_EOL
-                .'Fecha: '.$this->formatRaffleDrawDate($raffle).PHP_EOL.PHP_EOL
+                .'Valor por número: '.$this->formatMoneyWithoutDecimals($raffle->price_per_number).PHP_EOL.PHP_EOL
                 .'¿Cuántos números quieres? Toca una opción.',
         );
     }
@@ -159,15 +156,32 @@ class BotMessages
             ->all());
     }
 
-    public function renderChooseMode(): WhatsAppReply|string
+    /**
+     * "Elegir yo" abre la página de una vez. Van dos mensajes porque WhatsApp no
+     * admite un botón con enlace y uno de respuesta en el mismo.
+     */
+    public function renderChooseMode(Raffle $raffle, int $quantity, ?Customer $customer = null): WhatsAppReply
     {
-        return WhatsAppReply::make('¿Cómo quieres tus números?', [
-            ['id' => 'mode_manual', 'title' => 'Elegir yo'],
-            ['id' => 'mode_random', 'title' => 'Aleatorio'],
-        ]);
+        [$question, $random] = $quantity === 1
+            ? ['¿Cómo quieres tu número? Escógelo tú:', 'O recibe uno al azar:']
+            : ['¿Cómo quieres tus números? Escógelos tú:', 'O recíbelos al azar:'];
+
+        return WhatsAppReply::link(
+            $question,
+            'Elegir yo',
+            $this->numberPickerUrl($raffle, $quantity, $customer),
+            WhatsAppReply::make($random, [['id' => 'mode_random', 'title' => 'Aleatorio']]),
+        );
     }
 
     public function renderNumberSelectionPrompt(Raffle $raffle, int $quantity, ?Customer $customer = null, ?string $body = null): WhatsAppReply
+    {
+        $body ??= $quantity === 1 ? 'Escoge tu número:' : "Escoge tus {$quantity} números:";
+
+        return WhatsAppReply::link($body, 'Elegir números', $this->numberPickerUrl($raffle, $quantity, $customer));
+    }
+
+    protected function numberPickerUrl(Raffle $raffle, int $quantity, ?Customer $customer): string
     {
         $query = [
             'raffle' => $raffle->slug,
@@ -178,11 +192,8 @@ class BotMessages
         if ($customer instanceof Customer) {
             $query['pt'] = PickerAuthToken::generate($customer);
         }
-        $pickerUrl = route('raffles.number-picker', $query);
 
-        $body ??= $quantity === 1 ? 'Escoge tu número:' : "Escoge tus {$quantity} números:";
-
-        return WhatsAppReply::link($body, 'Elegir números', $pickerUrl);
+        return route('raffles.number-picker', $query);
     }
 
     public function renderNumberExamples(int $quantity, int $digits): WhatsAppReply|string
@@ -194,6 +205,9 @@ class BotMessages
             ->implode(',');
     }
 
+    /**
+     * Cómo enviar el comprobante se escribe en el campo "Cómo pagar" de cada método de pago.
+     */
     public function renderReservationConfirmation(Purchase $purchase): WhatsAppReply
     {
         $reservedNumbers = $purchase->numbers->pluck('number')->implode(', ');
@@ -202,18 +216,14 @@ class BotMessages
         $message = 'Listo. Tu reserva fue creada correctamente.'.PHP_EOL.PHP_EOL
             .'Números reservados: '.$this->bold($reservedNumbers).PHP_EOL
             .'Código de tu compra: '.$purchase->referenceCode().PHP_EOL
-            .'Total a pagar: '.$this->formatMoneyWithoutDecimals($purchase->total_amount).PHP_EOL
-            .$this->renderReservationWindowMessage($purchase);
+            .'Total a pagar: '.$this->formatMoneyWithoutDecimals($purchase->total_amount);
 
         if ($paymentInstructions !== '') {
-            $message .= PHP_EOL.PHP_EOL
-                .'Opciones de pago disponibles:'.PHP_EOL.PHP_EOL
-                .$paymentInstructions;
+            $message .= PHP_EOL.PHP_EOL.$paymentInstructions;
         }
 
         $body = $message.PHP_EOL.PHP_EOL
-            .'Después de pagar, envía una foto clara del comprobante por este chat para continuar.'.PHP_EOL.PHP_EOL
-            .'Al pagar aceptas los términos y el tratamiento de tus datos. Consúltalos en el menú, opción 6.';
+            .self::PAYMENT_CONSENT_NOTICE;
 
         return WhatsAppReply::make($body, []);
     }
@@ -224,25 +234,6 @@ class BotMessages
     protected function bold(string $text): string
     {
         return '*'.trim(str_replace('*', '', $text)).'*';
-    }
-
-    public function renderReservationWindowMessage(Purchase $purchase): WhatsAppReply|string
-    {
-        $purchase->loadMissing('raffle');
-
-        $minutes = $purchase->raffle?->reservation_timeout_minutes;
-
-        if (! is_int($minutes) || $minutes < 1) {
-            $minutes = $purchase->reserved_until?->diffInMinutes(now());
-        }
-
-        if (! is_int($minutes) || $minutes < 1) {
-            return 'Tu reserva quedará activa por tiempo limitado.';
-        }
-
-        $minuteLabel = $minutes === 1 ? 'minuto' : 'minutos';
-
-        return "Tienes {$minutes} {$minuteLabel} para enviar tu comprobante de pago antes de que los números sean liberados nuevamente.";
     }
 
     public function renderPaymentWaitingReminder(?Purchase $purchase, string $intro = 'Aún estamos esperando tu comprobante de pago.'): WhatsAppReply

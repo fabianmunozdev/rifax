@@ -71,7 +71,11 @@ class ShortPurchaseFlowTest extends TestCase
     {
         $this->assertSame(['Comprar boletos', 'Menú'], $this->buttons($this->text('hola')));
         $this->assertSame(['1', '2', '3'], $this->buttons($this->tap('start_purchase')));
-        $this->assertSame(['Elegir yo', 'Aleatorio'], $this->buttons($this->tap('qty_2')));
+        $choose = $this->tap('qty_2');
+        $this->assertSame('Elegir yo', $choose->json('responses.0.reply_link.title'));
+        $this->assertSame(['Aleatorio'], array_column($choose->json('responses.0.follow_up_buttons'), 'title'));
+        $this->assertSame(['¿Cómo quieres tus números? Escógelos tú:', 'O recíbelos al azar:'],
+            WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->take(2)->pluck('body_text')->reverse()->values()->all());
 
         $reserved = $this->tap('mode_random');
         $this->assertSame('purchase_payment_instructions', $reserved->json('responses.0.conversation_status'));
@@ -80,26 +84,33 @@ class ShortPurchaseFlowTest extends TestCase
 
         $proof = $this->reply($this->photo());
         $this->assertStringContainsString('Hemos recibido tu comprobante', $proof);
-        $this->assertStringContainsString('nombre y apellido', $proof);
+        $this->assertStringContainsString('nombre completo, como aparece en tu cédula', $proof);
+        $this->assertStringNotContainsString('autorizas', $proof);
         $this->assertSame('payment_submitted', Purchase::query()->sole()->status);
 
-        $this->assertStringContainsString('cédula', $this->reply($this->text('Ana Pérez')));
-        $done = $this->text('1.020.304.050');
+        $done = $this->text('Ana Pérez');
         $this->assertStringContainsString('Gracias, Ana Pérez', $this->reply($done));
         $this->assertSame('purchase_under_review', $done->json('responses.0.conversation_status'));
 
         $customer = Customer::query()->sole();
-        $this->assertSame(['Ana Pérez', '1020304050'], [$customer->name, $customer->document_number]);
-        $this->assertSame(1, PrivacyConsent::query()->count());
+        $this->assertSame(['Ana Pérez', null], [$customer->name, $customer->document_number]);
+        // La evidencia es el mensaje de la reserva, que avisa antes de pagar.
+        $this->assertStringContainsString(BotMessages::PAYMENT_CONSENT_NOTICE, PrivacyConsent::query()->sole()->prompt_text);
         $this->assertSame(PurchaseAttempt::COMPLETED, PurchaseAttempt::query()->sole()->status);
 
         $this->approve();
-        $notice = WhatsappMessage::query()->where('message_type', 'interactive')->latest('id')->first();
-        $this->assertSame(['Ver boleto', 'Términos y datos', 'Menú'], array_column(data_get($notice->payload_json, 'interactive_buttons'), 'title'));
+        [$more, $notice] = WhatsappMessage::query()->where('message_type', 'interactive')->latest('id')->take(2)->get()->all();
+        $this->assertSame(Ticket::query()->sole()->public_url, data_get($notice->payload_json, 'interactive.action.parameters.url'));
+        $this->assertSame(['Términos y datos', 'Menú'], array_column(data_get($more->payload_json, 'interactive_buttons'), 'title'));
         $this->assertStringContainsString('fue exitoso', $notice->body_text);
         $this->assertStringNotContainsString('http', $notice->body_text);
-        $document = WhatsappMessage::query()->where('message_type', 'document')->sole();
-        $this->assertNull(data_get($document->payload_json, 'document.caption'));
+        $this->assertSame(0, WhatsappMessage::query()->where('message_type', 'document')->count());
+    }
+
+    public function test_the_ticket_shows_the_whatsapp_username_when_there_is_no_phone(): void
+    {
+        $this->assertSame(['contact_label' => 'Usuario de WhatsApp', 'contact' => '@ana.rifas'], (new Customer)->forceFill(['wa_username' => 'ana.rifas'])->ticketContact());
+        $this->assertSame(['contact_label' => 'Celular', 'contact' => '+573001112233'], (new Customer)->forceFill(['phone' => '+573001112233', 'wa_username' => 'ana.rifas'])->ticketContact());
     }
 
     public function test_the_quantity_buttons_start_at_the_minimum_of_the_raffle(): void
@@ -115,6 +126,30 @@ class ShortPurchaseFlowTest extends TestCase
         $this->assertSame('purchase_enter_quantity', $refused->json('responses.0.conversation_status'));
 
         $this->assertSame('purchase_choose_mode', $this->text('4')->json('responses.0.conversation_status'));
+    }
+
+    public function test_choose_myself_opens_the_web_in_one_tap(): void
+    {
+        $this->text('comprar');
+        $url = $this->tap('qty_2')->json('responses.0.reply_link.url');
+        $this->assertSame('mode', PurchaseAttempt::query()->sole()->last_step);
+
+        $this->get($url)->assertOk()->assertSee('Confirmar y volver a WhatsApp')
+            ->assertDontSee('Confirmando como')->assertDontSee('minutos para pagar');
+        $this->assertSame('purchase_select_numbers', ConversationState::query()->sole()->status);
+        $this->assertSame('numbers', PurchaseAttempt::query()->sole()->last_step);
+
+        // Volvió al chat sin escoger: "Aleatorio" sigue sirviendo.
+        $this->assertSame('purchase_payment_instructions', $this->tap('mode_random')->json('responses.0.conversation_status'));
+    }
+
+    public function test_numbers_can_be_typed_without_opening_the_web(): void
+    {
+        $this->text('comprar');
+        $this->tap('qty_2');
+
+        $this->assertStringContainsString('exactamente 2', $this->reply($this->text('03')));
+        $this->assertStringContainsString('*03, 05*', $this->reply($this->text('3, 5')));
     }
 
     public function test_choosing_on_the_web_sends_the_payment_message_without_a_code(): void
@@ -230,7 +265,7 @@ class ShortPurchaseFlowTest extends TestCase
         $this->photo();
 
         foreach (['hola buenas', 'ya pagué', 'ok', 'gracias señor', '12345 678'] as $text) {
-            $this->assertStringContainsString('nombre y apellido', $this->reply($this->text($text)), $text);
+            $this->assertStringContainsString('nombre completo', $this->reply($this->text($text)), $text);
         }
         $this->assertSame(0, PrivacyConsent::query()->count());
 
@@ -245,7 +280,7 @@ class ShortPurchaseFlowTest extends TestCase
         $reply = $this->reply($this->photo());
 
         $this->assertStringContainsString('Hemos reemplazado', $reply);
-        $this->assertStringContainsString('nombre y apellido', $reply);
+        $this->assertStringContainsString('nombre completo', $reply);
         $this->assertSame(1, Purchase::query()->sole()->payments()->count());
 
         $this->assertStringContainsString('Envía la nueva foto', $this->reply($this->text('REEMPLAZAR')));
@@ -261,7 +296,7 @@ class ShortPurchaseFlowTest extends TestCase
         $this->assertSame('payment_submitted', Purchase::query()->sole()->status);
 
         $this->approve();
-        $this->assertSame(1, WhatsappMessage::query()->where('message_type', 'document')->count());
+        $this->assertSame(1, WhatsappMessage::query()->where('body_text', 'like', '%Tu boleto es el%')->count());
     }
 
     public function test_missing_data_is_asked_again_on_approval_and_then_the_ticket_is_sent(): void
@@ -274,13 +309,12 @@ class ShortPurchaseFlowTest extends TestCase
 
         $ask = WhatsappMessage::query()->where('direction', 'outbound')->latest('id')->first();
         $this->assertStringContainsString('fue exitoso', $ask->body_text);
-        $this->assertStringContainsString('nombre y apellido', $ask->body_text);
+        $this->assertStringContainsString('nombre completo', $ask->body_text);
         $this->assertSame(0, WhatsappMessage::query()->where('message_type', 'document')->count());
 
         $this->text('Ana Pérez');
-        $this->text('1020304050');
 
-        $this->assertSame(1, WhatsappMessage::query()->where('message_type', 'document')->count());
+        $this->assertSame(1, WhatsappMessage::query()->where('body_text', 'like', '%Tu boleto es el%')->count());
         $this->assertSame('purchase_paid', ConversationState::query()->sole()->status);
     }
 
@@ -298,7 +332,7 @@ class ShortPurchaseFlowTest extends TestCase
         $next = Raffle::factory()->create(['status' => 'draft', 'title' => 'Moto NS200', 'draw_date' => now()->addMonths(2)]);
 
         $this->assertStringContainsString('Moto NS200', $this->reply($this->text('5')));
-        $this->assertStringContainsString('nombre y apellido', $this->reply($this->tap('raffle_interest')));
+        $this->assertStringContainsString('nombre completo', $this->reply($this->tap('raffle_interest')));
         $this->assertStringContainsString('Quedaste en la lista para Moto NS200', $this->reply($this->text('Ana Pérez')));
         $this->tap('raffle_interest');
 

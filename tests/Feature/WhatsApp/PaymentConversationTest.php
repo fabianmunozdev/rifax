@@ -192,7 +192,7 @@ class PaymentConversationTest extends TestCase
 
         $this->assertStringContainsString('Este es tu boleto', $response->json('responses.0.reply'));
         $this->assertSame($ticket->public_url, $response->json('responses.0.reply_link.url'));
-        $this->assertSame($ticket->id, data_get($this->outbound()->where('message_type', 'document')->sole()->payload_json, 'ticket_id'));
+        $this->assertSame(0, $this->outbound()->where('message_type', 'document')->count());
     }
 
     public function test_old_buttons_and_typed_text_list_the_tickets(): void

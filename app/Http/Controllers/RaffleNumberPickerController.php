@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Purchases\TrackPurchaseAttemptAction;
 use App\Models\CompanySetting;
+use App\Models\ConversationState;
 use App\Models\Customer;
 use App\Models\Purchase;
 use App\Models\Raffle;
@@ -25,6 +27,21 @@ class RaffleNumberPickerController extends Controller
 {
     protected const NUMBER_PICKER_PAGE_SIZE = 240;
 
+    /**
+     * "Elegir yo" abre esta página sin pasar por el bot: aquí se anota que el cliente ya está escogiendo.
+     */
+    protected function markChoosingNumbers(Customer $customer, Raffle $raffle): void
+    {
+        $state = ConversationState::query()
+            ->where(['customer_id' => $customer->id, 'channel' => 'whatsapp', 'status' => 'purchase_choose_mode', 'current_raffle_id' => $raffle->id])
+            ->first();
+
+        if ($state !== null) {
+            $state->forceFill(['status' => 'purchase_select_numbers'])->save();
+            app(TrackPurchaseAttemptAction::class)->fromConversation($state);
+        }
+    }
+
     public function show(Request $request, Raffle $raffle): View
     {
         abort_unless($raffle->salesAreOpen(), 404);
@@ -45,6 +62,8 @@ class RaffleNumberPickerController extends Controller
             $pickerCustomer = PickerAuthToken::verify($pickerTokenRaw);
             if (! $pickerCustomer instanceof Customer) {
                 $pickerAuthError = 'Puedes escoger tus números aquí y continuar por WhatsApp, o escribir COMPRAR al bot para recibir un enlace nuevo.';
+            } else {
+                $this->markChoosingNumbers($pickerCustomer, $raffle);
             }
         }
 

@@ -183,4 +183,15 @@ class Raffle extends Model
     {
         return ['cover_image_path'];
     }
+
+    /**
+     * Por ejemplo: "Lotería de Medellín - Sorteo: 2123".
+     */
+    public function lotteryLine(): string
+    {
+        return implode(' - ', array_filter([
+            trim((string) $this->lottery_name),
+            filled($this->lottery_draw_number) ? 'Sorteo: '.trim((string) $this->lottery_draw_number) : '',
+        ]));
+    }
 }

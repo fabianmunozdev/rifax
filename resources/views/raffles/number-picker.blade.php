@@ -22,67 +22,25 @@
     <meta name="theme-color" content="#181715">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/rifax.css') }}?v={{ @filemtime(public_path('css/rifax.css')) }}">
     <style>:root { --accent: {{ $accent }}; --accent-ink: {{ $accentInk }}; }</style>
 </head>
 <body>
-<div class="main">
+<div class="main picker-page">
     <section class="picker-hero field-night">
         <div class="wrap">
             <header class="bar">
                 <a class="bar-brand" href="{{ url('/') }}"><span>{{ $brandName }}</span></a>
                 <a class="link" href="{{ url('/') }}#raffles">Ver todas las rifas</a>
             </header>
-            <div class="grid">
-                <div class="picker-title">
-                    <h1 class="head">{{ $raffle->title }}</h1>
-                    <p class="lead">
-                        Elige {{ $quantity }} {{ $quantity === 1 ? 'número' : 'números' }} de {{ $raffle->number_digits }} cifras, a {{ $money($raffle->price_per_number) }} cada uno.
-                        @if ($lottery !== '') Se juega con la {{ $lottery }}. @endif
-                    </p>
-                    @if ($raffle->earlyPrizes->isNotEmpty())
-                        <p><a class="link" href="#premios-anticipados">Además, {{ $raffle->earlyPrizes->count() === 1 ? '1 premio anticipado' : $raffle->earlyPrizes->count().' premios anticipados' }} antes del sorteo</a></p>
-                    @endif
-                </div>
-                <div class="picker-clock" @if($drawAtIso) data-countdown data-draw-at="{{ $drawAtIso }}" @endif>
-                    @if ($drawText)
-                        <p class="picker-clock-value num">Faltan <span data-countdown-text>…</span></p>
-                        <p class="muted">Sorteo el {{ $drawText }}</p>
-                    @else
-                        <p class="muted">Fecha de sorteo pendiente de configuración.</p>
-                    @endif
-                </div>
-            </div>
+            <h1 class="head picker-heading">Selecciona {{ $quantity === 1 ? 'tu número' : 'tus números' }}</h1>
         </div>
     </section>
 
-    @if ($raffle->earlyPrizes->isNotEmpty())
-        {{-- Arriba y plegable: la cuadrícula carga números sin fin, así que nada debajo de ella se alcanza. --}}
-        <section class="field-surface early-prizes-fold-section">
-            <div class="wrap">
-                @include('partials.early-prizes', ['raffle' => $raffle, 'collapsible' => true])
-            </div>
-        </section>
-    @endif
-
     <section class="picker-body field-paper">
         <div class="wrap">
-            <div class="picker-summary num">
-                <span>Tienes {{ (int) ($raffle->reservation_timeout_minutes ?: 15) }} minutos para pagar después de reservar.</span>
-            </div>
-
-            @if (isset($pickerAuthCustomer) && $pickerAuthCustomer instanceof \App\Models\Customer)
-                @php
-                    $phoneDigits = preg_replace('/\D+/', '', (string) ($pickerAuthCustomer->phone ?? '')) ?: '';
-                    $phoneMask = $phoneDigits !== '' ? '+'.substr($phoneDigits, 0, 2).' '.substr($phoneDigits, 2, 3).'***'.substr($phoneDigits, -4) : '';
-                @endphp
-                <div class="notice notice-ok" role="status">
-                    <p><strong>Confirmando como {{ $pickerAuthCustomer->name ?: 'Cliente' }}</strong>@if ($phoneMask !== '') ({{ $phoneMask }})@endif</p>
-                    <p>Tu selección se reserva al confirmar y te llegan los datos de pago por este WhatsApp.</p>
-                    <p class="small">Si no eres esta persona, cierra esta ventana y escribe HOLA al bot para recibir tu propio enlace.</p>
-                </div>
-            @elseif (isset($pickerAuthError) && is_string($pickerAuthError) && $pickerAuthError !== '')
+            @if (isset($pickerAuthError) && is_string($pickerAuthError) && $pickerAuthError !== '')
                 <div class="notice notice-warn" role="alert">
                     <p><strong>Este enlace ya venció</strong></p>
                     <p>{{ $pickerAuthError }}</p>
@@ -129,19 +87,50 @@
                         @endforeach
                     </div>
                     <div class="numbers-status" id="numbers-status" aria-live="polite"></div>
-                    <div id="numbers-sentinel" aria-hidden="true"></div>
+                    {{-- Con botón y no al deslizar: así se llega a la información de la rifa, que va debajo. --}}
+                    <button type="button" class="btn btn-ink" id="numbers-more" @if (blank($numbersNextCursor ?? null)) hidden @endif>Ver más números</button>
                 </div>
             @endif
         </div>
     </section>
+
+    <section class="picker-info field-night">
+        <div class="wrap">
+            <div class="grid">
+                <div class="picker-title">
+                    <h2 class="head">{{ $raffle->title }}</h2>
+                    <p class="lead">
+                        Elige {{ $quantity }} {{ $quantity === 1 ? 'número' : 'números' }} de {{ $raffle->number_digits }} cifras, a {{ $money($raffle->price_per_number) }} cada uno.
+                        @if ($lottery !== '') Se juega con la {{ $lottery }}. @endif
+                    </p>
+                </div>
+                <div class="picker-clock" @if($drawAtIso) data-countdown data-draw-at="{{ $drawAtIso }}" @endif>
+                    @if ($drawText)
+                        <p class="picker-clock-value num">Faltan <span data-countdown-text>…</span></p>
+                        <p class="muted">Sorteo el {{ $drawText }}</p>
+                    @else
+                        <p class="muted">Fecha de sorteo pendiente de configuración.</p>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if ($raffle->earlyPrizes->isNotEmpty())
+        <section class="field-surface early-prizes-fold-section">
+            <div class="wrap">
+                @include('partials.early-prizes', ['raffle' => $raffle, 'collapsible' => true])
+            </div>
+        </section>
+    @endif
 </div>
 
 @if ($numbers !== [])
     <div class="picker-bar">
         <div class="wrap picker-bar-inner">
             <div class="picker-bar-text">
-                <p class="picker-bar-count num" id="selection-status">0 seleccionados de {{ $quantity }}</p>
-                <p class="picker-bar-help" id="selection-preview">Aún no has seleccionado números.</p>
+                <p class="picker-bar-selection num" id="selection-preview">Elige {{ $quantity }} {{ $quantity === 1 ? 'número' : 'números' }}</p>
+                <p class="picker-bar-help picker-bar-count num" id="selection-status">0 seleccionados de {{ $quantity }}</p>
                 <p class="picker-bar-help" id="cta-help-text">{{ $hasConfirm
                     ? 'Al confirmar te llevamos a WhatsApp, donde ya tendrás los datos de pago.'
                     : 'Se abrirá un mensaje de WhatsApp listo para enviar. No necesitas editarlo.' }}</p>
@@ -185,7 +174,7 @@
             const preview = document.getElementById('selection-preview');
             const feedback = document.getElementById('selection-feedback');
             const numbersStatus = document.getElementById('numbers-status');
-            const sentinel = document.getElementById('numbers-sentinel');
+            const moreButton = document.getElementById('numbers-more');
             const link = document.getElementById('send-selection-link');
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const pickerTrace = JSON.parse(link?.dataset.pickerTrace || '{}');
@@ -288,23 +277,35 @@
                         return;
                     }
 
-                    setNumbersStatus(nextCursor !== ''
-                        ? 'Desliza para cargar más números.'
-                        : 'Ya viste todos los números de esta consulta.');
+                    setNumbersStatus(nextCursor !== '' ? '' : 'Ya viste todos los números de esta consulta.');
                 } catch (error) {
                     setNumbersStatus(error instanceof Error ? error.message : 'No pudimos cargar más números.');
                 } finally {
                     isLoadingNumbers = false;
+                    if (moreButton) moreButton.hidden = nextCursor === '';
                 }
             };
+
+            // La barra crece con la selección: el espacio inferior la acompaña para no tapar el final de la página.
+            const bar = document.querySelector('.picker-bar');
+            const pageBody = document.querySelector('.picker-page');
+            if (bar && pageBody && 'ResizeObserver' in window) {
+                new ResizeObserver(() => { pageBody.style.paddingBottom = `${bar.offsetHeight}px`; }).observe(bar);
+            }
 
             const sync = () => {
                 const selectedNumbers = Array.from(selected).sort();
                 const count = selectedNumbers.length;
-                status.textContent = `${count} seleccionados de ${requiredQuantity}`;
-                preview.textContent = count > 0
-                    ? `Selección actual: ${selectedNumbers.join(', ')}`
-                    : 'Aún no has seleccionado números.';
+                status.textContent = `${count} ${count === 1 ? 'seleccionado' : 'seleccionados'} de ${requiredQuantity}`;
+                if (count > 0) {
+                    preview.replaceChildren('Selección actual:', ...selectedNumbers.flatMap((number) => {
+                        const item = document.createElement('strong');
+                        item.textContent = number;
+                        return [' ', item];
+                    }));
+                } else {
+                    preview.textContent = `Elige ${requiredQuantity} ${requiredQuantity === 1 ? 'número' : 'números'}`;
+                }
 
                 const phone = link.dataset.phone || '';
                 const confirmUrl = link.dataset.confirmUrl || '';
@@ -500,21 +501,7 @@
                 }
             });
 
-            if (sentinel instanceof HTMLElement && 'IntersectionObserver' in window) {
-                const observer = new IntersectionObserver((entries) => {
-                    const shouldLoad = entries.some((entry) => entry.isIntersecting);
-
-                    if (shouldLoad && nextCursor !== '' && !isLoadingNumbers) {
-                        fetchNumbers({ searchTerm: activeSearch });
-                    }
-                }, {
-                    rootMargin: '240px 0px',
-                });
-
-                observer.observe(sentinel);
-            }
-
-            setNumbersStatus(nextCursor !== '' ? 'Desliza para cargar más números.' : '');
+            moreButton?.addEventListener('click', () => fetchNumbers({ searchTerm: activeSearch }));
             sync();
 
             // Número que llega desde la portada (?pick=0042): se aparta si sigue libre.

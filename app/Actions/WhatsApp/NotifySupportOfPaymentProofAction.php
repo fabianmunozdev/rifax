@@ -54,7 +54,7 @@ class NotifySupportOfPaymentProofAction
         $paymentAdminUrl = url(PaymentResource::getUrl('view', ['record' => $payment]));
         $customer = $purchase->customer;
         $customerName = $customer?->name ?: 'Cliente sin nombre';
-        $customerPhone = $customer?->phone ?: '-';
+        $customerPhone = $customer?->ticketContact()['contact'] ?: '-';
         $customerDocument = $customer?->document_number ?: '-';
         $raffleTitle = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'Rifa sin titulo';
         $numbers = $purchase->numbers->pluck('number')->implode(', ') ?: '-';
@@ -86,7 +86,6 @@ class NotifySupportOfPaymentProofAction
                 .'Pago: #{payment_id}'.PHP_EOL
                 .'Cliente: {customer_name}'.PHP_EOL
                 .'Teléfono: {customer_phone}'.PHP_EOL
-                .'Documento: {customer_document}'.PHP_EOL
                 .'Rifa: {raffle_title}'.PHP_EOL
                 .'Números: {purchase_numbers}'.PHP_EOL
                 .'Total: {purchase_total}'.PHP_EOL
