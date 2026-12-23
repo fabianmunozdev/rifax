@@ -76,7 +76,7 @@ class GenerateTicketForPurchaseActionTest extends TestCase
         $this->assertStringContainsString('Números comprados', $ticketSvg);
         $this->assertStringContainsString('QR de verificación', $ticketSvg);
         $this->assertStringContainsString('URL de verificación', $ticketSvg);
-        $this->assertStringContainsString('Número de soporte', $ticketSvg);
+        $this->assertStringNotContainsString('Número de soporte', $ticketSvg);
         $this->assertStringContainsString($secondTicket->public_url, $ticketSvg);
         $this->assertStringContainsString('TICKET', $ticketSvg);
         $this->assertTrue(Str::contains($ticketSvg, 'QR de verificación'));
