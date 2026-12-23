@@ -85,7 +85,8 @@ class ReceivePaymentProofTest extends TestCase
     {
         CompanySetting::query()->create([
             'trade_name' => 'Rifax',
-            'support_phone' => '+573001234567',
+            'support_phone' => '+573009990000',
+            'payment_notification_phone' => '+573001234567',
             'currency_code' => 'COP',
             'default_locale' => 'es',
             'timezone' => 'America/Bogota',
@@ -151,6 +152,19 @@ class ReceivePaymentProofTest extends TestCase
         $this->assertStringContainsString('/admin/comprobantes/', $notification->body_text ?? '');
         $this->assertStringNotContainsString('/storage/', $notification->body_text ?? '');
         $this->assertStringContainsString((string) $purchase->id, $notification->body_text ?? '');
+    }
+
+    public function test_the_notice_goes_to_the_payment_phone_and_never_to_the_bot_itself(): void
+    {
+        $company = new CompanySetting(['whatsapp_bot_phone' => '+573222258582', 'support_phone' => '+573001234567', 'payment_notification_phone' => '+573115556677']);
+        $this->assertSame('+573115556677', $company->paymentNotificationPhone());
+
+        // Sin el campo nuevo sigue usando soporte, salvo que sea el mismo número del bot.
+        $company->payment_notification_phone = null;
+        $this->assertSame('+573001234567', $company->paymentNotificationPhone());
+
+        $company->support_phone = '322 225 8582';
+        $this->assertNull($company->paymentNotificationPhone());
     }
 
     public function test_it_skips_the_support_notification_when_no_support_phone_is_configured(): void
