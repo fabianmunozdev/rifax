@@ -32,8 +32,11 @@ class TicketImageHeaderTest extends TestCase
             $html,
         );
         $this->assertStringContainsString('<div class="info-value">Lotería de Medellín</div>', $html);
-        $this->assertStringContainsString('Boleta: <b>', $html);
-        $this->assertStringNotContainsString('Sorteo: <b>', $html);
+
+        foreach (['Serie', 'Boleta', 'Valor', 'QR', 'https://example.test/boleto'] as $removed) {
+            $this->assertStringNotContainsString($removed, strip_tags((string) preg_replace('/<style>.*?<\/style>/s', '', $html)));
+        }
+        $this->assertStringContainsString('Código del boleto: <strong>TK-1</strong>', $html);
     }
 
     public function test_without_a_logo_file_it_keeps_the_initial(): void

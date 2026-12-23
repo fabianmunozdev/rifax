@@ -4,9 +4,6 @@
     <meta charset="utf-8">
     <title>Boleto {{ $ticket['code'] }}</title>
     @php
-        $fmt = function (int $amount): string {
-            return '$'.number_format($amount, 0, ',', '.');
-        };
         $customerName = trim((string) ($customer['name'] ?? ''));
         $customerPhone = trim((string) ($customer['contact'] ?? ''));
         $customerSeller = trim((string) ($customer['seller'] ?? ''));
@@ -180,17 +177,6 @@
             text-transform: uppercase;
             color: #e8d58a;
         }
-        .section-title .serie {
-            font-size: 11px;
-            letter-spacing: 0.2em;
-            font-weight: 700;
-            color: rgba(232, 213, 138, 0.74);
-            text-transform: uppercase;
-        }
-        .serie strong {
-            color: #fff0c2;
-            font-weight: 800;
-        }
 
         .numbers {
             margin: 14px 0 0;
@@ -248,7 +234,7 @@
         .info {
             margin: 24px 0 0;
             display: grid;
-            grid-template-columns: 1.4fr 1fr 1fr;
+            grid-template-columns: 1fr 1fr;
             gap: 11px;
         }
         .info-box {
@@ -270,12 +256,6 @@
             font-weight: 700;
             line-height: 1.3;
             color: #fff6dc;
-        }
-        .info-value.money {
-            font-size: 16px;
-            color: #ffe8ae;
-            font-weight: 800;
-            letter-spacing: 0.02em;
         }
 
         .prizes {
@@ -384,56 +364,23 @@
 
         .foot {
             margin: 24px -6px -4px;
-            padding: 17px 15px 7px;
+            padding: 17px 15px;
             border-radius: 17px;
             background:
                 linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0,0,0,0.18));
             border: 1px solid rgba(212, 175, 55, 0.17);
-            display: grid;
-            grid-template-columns: auto 1fr;
-            gap: 16px;
-            align-items: center;
-        }
-        .qr-box {
-            width: 134px;
-            height: 134px;
-            border-radius: 15px;
-            background: #fffef6;
-            padding: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 10px 24px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(212, 175, 55, 0.38);
-        }
-        .qr-box img {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-        .foot-right {
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            min-width: 0;
+            align-items: center;
+            gap: 8px;
+            text-align: center;
         }
         .foot-brand {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .foot-brand b {
             letter-spacing: 0.28em;
             font-size: 15px;
             font-weight: 900;
             color: #fff0c2;
             text-transform: uppercase;
-        }
-        .foot-brand span {
-            font-size: 11px;
-            color: rgba(232, 213, 138, 0.74);
-            font-weight: 600;
         }
         .ticket-code {
             font-size: 11px;
@@ -446,26 +393,6 @@
             letter-spacing: 0.16em;
             font-weight: 900;
             font-variant-numeric: tabular-nums;
-        }
-        .ticket-meta {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 5px 14px;
-            font-size: 10.5px;
-            color: rgba(245, 228, 166, 0.76);
-            font-weight: 600;
-        }
-        .ticket-meta b {
-            color: #fff6dc;
-            font-weight: 800;
-            letter-spacing: 0.04em;
-        }
-        .verification-url {
-            font-size: 10.5px;
-            color: rgba(227, 221, 206, 0.82);
-            font-weight: 600;
-            line-height: 1.45;
-            word-break: break-all;
         }
     </style>
 </head>
@@ -496,7 +423,6 @@
 
         <div class="section-title">
             <h3>Sus {{ $purchase['quantity'] }} número(s)</h3>
-            <div class="serie">Serie <strong>{{ $ticket['serie'] }}</strong> · Boleta <strong>{{ $ticket['boleta'] }}</strong></div>
         </div>
 
         <div class="numbers">
@@ -517,10 +443,6 @@
             <div class="info-box">
                 <div class="info-label">Fecha Sorteo</div>
                 <div class="info-value">{{ $raffle['draw_date_text'] }}</div>
-            </div>
-            <div class="info-box">
-                <div class="info-label">Valor Total</div>
-                <div class="info-value money">{{ $fmt((int) ($purchase['total_amount'] ?? 0)) }}</div>
             </div>
         </div>
 
@@ -565,23 +487,9 @@
         </div>
 
         <div class="foot">
-            <div class="qr-box">
-                <img src="{{ $ticket['qr_data_uri'] }}" alt="QR de verificación del boleto {{ $ticket['code'] }}">
-            </div>
-            <div class="foot-right">
-                <div class="foot-brand">
-                    <b>{{ $brand['name'] }}</b>
-                    <span>QR · Verificación pública</span>
-                </div>
-                <div class="ticket-code">Código del boleto: <strong>{{ $ticket['code'] }}</strong></div>
-                <div class="ticket-meta">
-                    <div>Boleta: <b>{{ $ticket['boleta'] }}</b></div>
-                    <div>Serie: <b>{{ $ticket['serie'] }}</b></div>
-                    <div>Números: <b>{{ $purchase['quantity'] }}</b></div>
-                    <div>Valor: <b>{{ $fmt((int) ($purchase['total_amount'] ?? 0)) }}</b></div>
-                </div>
-                <div class="verification-url">{{ $ticket['public_url'] }}</div>
-            </div>
+            <b class="foot-brand">{{ $brand['name'] }}</b>
+            <div class="ticket-code">Código del boleto: <strong>{{ $ticket['code'] }}</strong></div>
+            <div class="ticket-code">Números: <strong>{{ $purchase['quantity'] }}</strong></div>
         </div>
     </section>
 </body>

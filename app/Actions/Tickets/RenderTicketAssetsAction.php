@@ -4,10 +4,6 @@ namespace App\Actions\Tickets;
 
 use App\Models\CompanySetting;
 use App\Models\Ticket;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -248,11 +244,6 @@ class RenderTicketAssetsAction
         mixed $purchase,
         Collection $numbers,
     ): array {
-        $publicUrl = $ticket->public_url ?: route('tickets.show', $ticket->verification_token);
-        $metadataJson = $ticket->metadata_json ?? null;
-        if (! is_array($metadataJson)) {
-            $metadataJson = [];
-        }
         $purchaseMetadata = is_array($purchase?->metadata_json ?? null) ? $purchase->metadata_json : [];
 
         $numbersFormatted = $numbers->map(function (mixed $number, int $index) use ($raffle): array {
@@ -263,8 +254,6 @@ class RenderTicketAssetsAction
         })->values()->all();
 
         $quantity = (int) ($purchase?->quantity ?? max(1, count($numbersFormatted)));
-        $unitPrice = (int) round((float) ($raffle?->price_per_number ?? 0));
-        $totalAmount = (int) round((float) ($purchase?->total_amount ?? ($unitPrice * $quantity)));
 
         return [
             'brand' => [
@@ -280,19 +269,13 @@ class RenderTicketAssetsAction
                 'lottery_line' => (string) $raffle?->lotteryLine(),
                 'draw_reference' => $this->buildLotteryReference($raffle),
                 'draw_date_text' => $this->formatDrawDateTime($raffle),
-                'price_per_number' => $unitPrice,
             ],
             'ticket' => [
                 'code' => (string) $ticket->code,
                 'generated_at' => $this->formatTicketGenerationDate($ticket->generated_at),
-                'serie' => (string) ($metadataJson['serie'] ?? strtoupper(substr((string) $ticket->verification_token, 0, 1) ?: 'A')),
-                'boleta' => (string) ($metadataJson['boleta'] ?? str_pad((string) ($ticket->id ?? '1'), 6, '0', STR_PAD_LEFT)),
-                'public_url' => $publicUrl,
-                'qr_data_uri' => $this->buildQrDataUri($publicUrl),
             ],
             'purchase' => [
                 'quantity' => $quantity,
-                'total_amount' => $totalAmount,
             ],
             'customer' => [
                 'name' => (string) ($customer?->name ?? ''),
@@ -316,9 +299,7 @@ class RenderTicketAssetsAction
         $ticketCode = $this->escape($ticket->code);
         $generatedAt = $this->escape($this->formatTicketGenerationDate($ticket->generated_at));
         $descriptionLines = $this->wrapTextForSvg($raffleDescription, 92);
-        $urlLines = $this->wrapTextForSvg((string) ($ticket->public_url ?: route('tickets.show', $ticket->verification_token)), 94);
         $numberCardsSvg = '';
-        $ticketUrlSvg = '';
         $perforationSvg = '';
         $descriptionSvg = [];
 
@@ -342,12 +323,7 @@ class RenderTicketAssetsAction
         $footerTop = $gridTop + $gridHeight + 54;
         $metaFooterLabelY = $footerTop;
         $metaFooterValueY = $footerTop + 34;
-        $qrHeadingY = $footerTop + 94;
-        $qrCardY = $footerTop + 118;
-        $qrImageY = $qrCardY + 28;
-        $urlHeadingY = $qrCardY + 350;
-        $urlTextStartY = $urlHeadingY + 28;
-        $canvasHeight = $urlTextStartY + (count($urlLines) * 20) + 54;
+        $canvasHeight = $metaFooterValueY + 98;
         $contentHeight = $canvasHeight - 88;
 
         foreach ($numbers->values() as $index => $number) {
@@ -390,12 +366,6 @@ class RenderTicketAssetsAction
 SVG;
         }
 
-        foreach ($urlLines as $index => $line) {
-            $ticketUrlSvg .= '<text x="90" y="'.($urlTextStartY + ($index * 20)).'" font-family="Inter, Arial, sans-serif" font-size="14" fill="#334155">'
-                .$this->escape($line)
-                .'</text>';
-        }
-
         foreach ($descriptionLines as $index => $line) {
             $descriptionSvg[] = '<text x="90" y="'.($descriptionStartY + ($index * $descriptionLineHeight)).'" font-family="Inter, Arial, sans-serif" font-size="20" fill="#475569">'
                 .$this->escape($line)
@@ -409,7 +379,6 @@ SVG;
 
         $descriptionBlockSvg = implode("\n  ", $descriptionSvg ?? []);
         $numbersHeadingY = $gridTop - 16;
-        $publicUrlEscapedQr = $this->buildQrDataUri((string) ($ticket->public_url ?: route('tickets.show', $ticket->verification_token)));
 
         return <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="{$canvasHeight}" viewBox="0 0 1400 {$canvasHeight}" fill="none">
@@ -431,11 +400,6 @@ SVG;
   <text x="90" y="{$metaFooterValueY}" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="800" fill="#0F172A">{$ticketCode}</text>
   <text x="730" y="{$metaFooterLabelY}" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#94A3B8">Fecha de generación</text>
   <text x="730" y="{$metaFooterValueY}" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F172A">{$generatedAt}</text>
-  <text x="700" y="{$qrHeadingY}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#334155">QR de verificación</text>
-  <rect x="538" y="{$qrCardY}" width="324" height="324" rx="28" fill="#FFFFFF" />
-  <image x="565" y="{$qrImageY}" width="270" height="270" href="{$publicUrlEscapedQr}" />
-  <text x="90" y="{$urlHeadingY}" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#94A3B8">URL de verificación</text>
-  {$ticketUrlSvg}
 </svg>
 SVG;
     }
@@ -449,7 +413,6 @@ SVG;
         $primaryColor = $this->sanitizeColor($company?->primary_color, '#F59E0B');
         $secondaryColor = $this->sanitizeColor($company?->secondary_color, '#111827');
         $numbersText = $this->escape($numbers->map(fn (mixed $n) => $this->padNumber((string) $n, (int) ($raffle?->number_digits ?? 4)))->implode(', '));
-        $publicUrlEscapedQr = $this->buildQrDataUri((string) ($ticket->public_url ?: route('tickets.show', $ticket->verification_token)));
 
         return <<<SVG
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" fill="none">
@@ -462,8 +425,6 @@ SVG;
   <text x="54" y="228" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#0F172A">{$ticketCode}</text>
   <text x="54" y="282" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#64748B">Números</text>
   <text x="54" y="318" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="600" fill="#0F172A">{$numbersText}</text>
-  <rect x="540" y="96" width="188" height="188" rx="18" fill="#F8FAFC" />
-  <image x="558" y="114" width="152" height="152" href="{$publicUrlEscapedQr}" />
 </svg>
 SVG;
     }
@@ -530,19 +491,6 @@ SVG;
             ->filter(fn (string $line): bool => $line !== '')
             ->values()
             ->all();
-    }
-
-    protected function buildQrDataUri(string $value): string
-    {
-        $renderer = new ImageRenderer(
-            new RendererStyle(512),
-            new SvgImageBackEnd()
-        );
-
-        $writer = new Writer($renderer);
-        $svg = $writer->writeString($value);
-
-        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 
     protected function sanitizeColor(?string $value, string $fallback): string
