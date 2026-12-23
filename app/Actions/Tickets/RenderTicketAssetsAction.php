@@ -269,11 +269,15 @@ class RenderTicketAssetsAction
         return [
             'brand' => [
                 'name' => (string) ($company?->trade_name ?: 'Rifax'),
+                'logo' => $company?->logoDataUri(),
                 'bot_phone' => (string) ($company?->whatsapp_bot_phone ?: ''),
             ],
             'raffle' => [
                 'title' => (string) ($purchase?->raffle_title_snapshot ?: $raffle?->title ?: 'Rifa'),
                 'description' => (string) ($raffle?->description ?: 'Boleto digital de participación validado por Rifax.'),
+                'lottery_text' => trim((string) $raffle?->lottery_text),
+                'lottery_name' => trim((string) $raffle?->lottery_name),
+                'lottery_line' => (string) $raffle?->lotteryLine(),
                 'draw_reference' => $this->buildLotteryReference($raffle),
                 'draw_date_text' => $this->formatDrawDateTime($raffle),
                 'price_per_number' => $unitPrice,
