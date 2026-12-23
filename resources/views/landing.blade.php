@@ -336,7 +336,7 @@
                         <span class="me-step-n" aria-hidden="true">3</span>
                         <div>
                             <h3>Recibe tu boleta</h3>
-                            <p>Una persona revisa tu pago y te llega la boleta con código QR por WhatsApp. Puedes verificarla aquí cuando quieras.</p>
+                            <p>Una persona revisa tu pago y te llega el enlace de tu boleta por WhatsApp. Puedes verificarla aquí cuando quieras.</p>
                         </div>
                     </li>
                 </ol>

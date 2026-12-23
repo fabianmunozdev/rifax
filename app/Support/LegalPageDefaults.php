@@ -62,7 +62,7 @@ class LegalPageDefaults
 <li><strong>Apartar números.</strong> Eliges tus números en la página de la rifa o por WhatsApp. Los números quedan apartados a tu nombre por el tiempo indicado en la rifa. Si no envías el pago dentro de ese plazo, se liberan y otra persona puede tomarlos.</li>
 <li><strong>Pagar.</strong> Pagas por transferencia o consignación a las cuentas que aparecen en el sitio o que te indica el bot. Nunca te pediremos pagar a cuentas personales distintas a las publicadas, ni claves, ni códigos de verificación.</li>
 <li><strong>Enviar el comprobante.</strong> Envías la foto del comprobante por WhatsApp. Nuestro equipo lo revisa contra el movimiento real de la cuenta.</li>
-<li><strong>Recibir la boleta.</strong> Cuando el pago se aprueba, te enviamos tu boleta digital con un código y un código QR que cualquiera puede verificar en este sitio. Solo una boleta aprobada participa en el sorteo.</li>
+<li><strong>Recibir la boleta.</strong> Cuando el pago se aprueba, te enviamos tu boleta digital con un código que cualquiera puede verificar en este sitio. Solo una boleta aprobada participa en el sorteo.</li>
 </ol>
 <p>Cada rifa puede tener un mínimo y un máximo de números por persona. Esos límites se muestran en la rifa.</p>
 <p>Las ventas se hacen a través de una plataforma en línea que registra cada boleta en tiempo real. No se venden boletas con series ni fraccionadas.</p>
@@ -99,7 +99,7 @@ class LegalPageDefaults
 <p>Según el Estatuto Tributario, el premio es una ganancia ocasional para el ganador. Cuando su valor supere 48 UVT, debemos practicar una retención en la fuente del 20 % sobre el valor del premio antes de entregarlo. Si el premio es un bien (por ejemplo, un carro o una moto), el ganador debe pagar ese valor para que podamos entregarlo. Además, el ganador debe incluir el premio en su declaración de renta cuando corresponda.</p>
 
 <h2>10. Boletas y verificación</h2>
-<p>Cada boleta tiene un código único y un código QR. Puedes verificarla en este sitio en cualquier momento. Una boleta que no aparezca como válida en la verificación no participa. No respondemos por boletas compradas a personas o páginas distintas a nuestros canales oficiales.</p>
+<p>Cada boleta tiene un código único. Puedes verificarla en este sitio en cualquier momento. Una boleta que no aparezca como válida en la verificación no participa. No respondemos por boletas compradas a personas o páginas distintas a nuestros canales oficiales.</p>
 
 <h2>11. Uso del sitio y de WhatsApp</h2>
 <ul>

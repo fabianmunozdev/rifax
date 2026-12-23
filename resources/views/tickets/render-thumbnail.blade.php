@@ -3,11 +3,6 @@
 <head>
     <meta charset="utf-8">
     <title>Thumbnail {{ $ticket['code'] }}</title>
-    @php
-        $fmt = function (int $amount): string {
-            return '$'.number_format($amount, 0, ',', '.');
-        };
-    @endphp
     <style>
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; background: transparent; }
@@ -44,7 +39,6 @@
         }
         .grid {
             display: grid;
-            grid-template-columns: 1fr 230px;
             gap: 22px;
             align-items: center;
             height: 100%;
@@ -106,35 +100,6 @@
             letter-spacing: 0.04em;
             font-variant-numeric: tabular-nums;
         }
-        .qr-wrap {
-            width: 206px;
-            height: 206px;
-            border-radius: 20px;
-            background: #fffef6;
-            padding: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 20px 44px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(212, 175, 55, 0.35);
-        }
-        .qr-wrap img {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-        .meta {
-            margin-top: 14px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px 12px;
-            font-size: 12px;
-            color: rgba(245, 228, 166, 0.78);
-            font-weight: 600;
-        }
-        .meta b {
-            color: #fff6dc;
-            font-weight: 800;
-        }
     </style>
 </head>
 <body>
@@ -156,16 +121,6 @@
                     @if(count($numbers) > 8)
                         <span class="num">+{{ count($numbers) - 8 }}</span>
                     @endif
-                </div>
-            </div>
-
-            <div>
-                <div class="qr-wrap">
-                    <img src="{{ $ticket['qr_data_uri'] }}" alt="QR boleto {{ $ticket['code'] }}">
-                </div>
-                <div class="meta">
-                    <div>Total: <b>{{ $fmt((int) ($purchase['total_amount'] ?? 0)) }}</b></div>
-                    <div>Sorteo: <b>{{ $ticket['boleta'] }}</b></div>
                 </div>
             </div>
         </div>

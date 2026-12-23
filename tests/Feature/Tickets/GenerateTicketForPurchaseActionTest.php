@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Models\WhatsappMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class GenerateTicketForPurchaseActionTest extends TestCase
@@ -74,12 +73,10 @@ class GenerateTicketForPurchaseActionTest extends TestCase
         $this->assertStringContainsString('Lotería del sorteo', $ticketSvg);
         $this->assertStringContainsString('Fecha del sorteo', $ticketSvg);
         $this->assertStringContainsString('Números comprados', $ticketSvg);
-        $this->assertStringContainsString('QR de verificación', $ticketSvg);
-        $this->assertStringContainsString('URL de verificación', $ticketSvg);
+        $this->assertStringNotContainsString('verificación', $ticketSvg);
         $this->assertStringNotContainsString('Número de soporte', $ticketSvg);
-        $this->assertStringContainsString($secondTicket->public_url, $ticketSvg);
+        $this->assertStringNotContainsString($secondTicket->public_url, $ticketSvg);
         $this->assertStringContainsString('TICKET', $ticketSvg);
-        $this->assertTrue(Str::contains($ticketSvg, 'QR de verificación'));
         $this->assertStringContainsString('Código del boleto', $thumbnailSvg);
         $this->assertStringContainsString('Números', $thumbnailSvg);
     }
