@@ -107,7 +107,7 @@ class ExpireReservationAction
                 'campaign_type' => 'purchase_expired',
             ];
 
-            $fallback = 'Hola {customer_name}, tu reserva para {raffle_title} venció y tus números fueron liberados. Si quieres participar de nuevo, escribe COMPRAR o toca el botón para continuar.';
+            $fallback = 'Hola {customer_name}, tu reserva para {raffle_title} *venció* y tus números fueron liberados. Si quieres participar de nuevo, escribe *COMPRAR* o toca el botón para continuar.';
 
             $this->queueOperationalCampaignWhatsappAction->execute(
                 customer: $customer,

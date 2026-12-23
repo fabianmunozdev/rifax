@@ -117,7 +117,7 @@ class HumanHandoffAction
             $this->send($state, $this->content->byKey(
                 'system.handoff.released',
                 [],
-                'Gracias por escribirnos. Te devolvemos al asistente automático; escribe MENU cuando quieras ver las opciones.',
+                'Gracias por escribirnos. Te devolvemos al asistente automático; escribe *MENU* cuando quieras ver las opciones.',
             ), $actor);
         }
 

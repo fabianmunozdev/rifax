@@ -55,19 +55,19 @@ class PaymentFlow
             if ($state->status === 'purchase_rejected') {
                 return $this->botMessages->renderPaymentWaitingReminder(
                     $purchase,
-                    'Lo siento, no pude verificar tu pago. Envía una foto o PDF del nuevo comprobante para continuar.',
+                    'Lo siento, *no pude verificar tu pago*. Envía una *foto o PDF* del nuevo comprobante para continuar.',
                 );
             }
 
             if ($purchase === null) {
-                return 'No encontramos una compra activa. Si deseas iniciar una nueva, escribe COMPRAR o MENU.';
+                return 'No encontramos una compra activa. Si deseas iniciar una nueva, escribe *COMPRAR* o *MENU*.';
             }
 
             return $this->botMessages->renderPaymentWaitingReminder($purchase);
         }
 
         if ($purchase === null) {
-            return 'No encontramos una compra activa para asociar este comprobante. Si lo deseas, escribe COMPRAR para iniciar una nueva o MENU para volver al inicio.';
+            return 'No encontramos una compra activa para asociar este comprobante. Si lo deseas, escribe *COMPRAR* para iniciar una nueva o *MENU* para volver al inicio.';
         }
 
         try {
@@ -81,9 +81,9 @@ class PaymentFlow
             );
         } catch (InvalidArgumentException $e) {
             $message = match (true) {
-                str_contains($e->getMessage(), 'already submitted') => 'Ya tienes un comprobante en revisión. Si deseas reemplazarlo, escribe REEMPLAZAR y luego envía el nuevo comprobante.',
-                str_contains($e->getMessage(), 'draw time') => 'El sorteo de esta rifa ya comenzó, así que ya no podemos recibir comprobantes para ella. Si necesitas ayuda, escribe ASESOR.',
-                default => 'No pudimos registrar tu comprobante para esta compra. Escribe ASESOR y te ayudamos personalmente.',
+                str_contains($e->getMessage(), 'already submitted') => 'Ya tienes un comprobante *en revisión*. Si deseas reemplazarlo, escribe *REEMPLAZAR* y luego envía el nuevo comprobante.',
+                str_contains($e->getMessage(), 'draw time') => 'El sorteo de esta rifa *ya comenzó*, así que ya no podemos recibir comprobantes para ella. Si necesitas ayuda, escribe *ASESOR*.',
+                default => 'No pudimos registrar tu comprobante para esta compra. Escribe *ASESOR* y te ayudamos personalmente.',
             };
 
             return $message;
@@ -185,14 +185,14 @@ class PaymentFlow
                         replacing: $pendingPayment,
                     );
                 } catch (InvalidArgumentException $e) {
-                    return 'No pudimos reemplazar tu comprobante. Escribe ASESOR y te ayudamos personalmente, o MENU para ver las opciones.';
+                    return 'No pudimos reemplazar tu comprobante. Escribe *ASESOR* y te ayudamos personalmente, o *MENU* para ver las opciones.';
                 }
 
                 $dataPrompt = $this->onboardingFlow->hasDeclined($customer)
                     ? null
                     : $this->onboardingFlow->askForPurchaseData($customer, $state, $purchase);
 
-                return 'Hemos reemplazado tu comprobante y la compra sigue en revisión. Te avisaremos cuando tengamos una respuesta.'
+                return 'Hemos *reemplazado tu comprobante* y la compra sigue *en revisión*. Te avisaremos cuando tengamos una respuesta.'
                     .($dataPrompt !== null ? PHP_EOL.PHP_EOL.$dataPrompt : '');
             }
 
@@ -204,20 +204,20 @@ class PaymentFlow
                     ]),
                 ])->save();
 
-                return 'Listo. Envía la nueva foto o PDF del comprobante en el siguiente mensaje para reemplazar el comprobante actual.';
+                return 'Listo. Envía la *nueva foto o PDF* del comprobante en el siguiente mensaje para reemplazar el comprobante actual.';
             }
 
             if (self::isProofMedia($inboundMessage)) {
-                return 'Recibimos una imagen. Para reemplazar tu comprobante actual primero escribe REEMPLAZAR y luego envía el nuevo comprobante.';
+                return 'Recibimos una imagen. Para reemplazar tu comprobante actual primero escribe *REEMPLAZAR* y luego envía el nuevo comprobante.';
             }
         }
 
-        $info = 'Tu compra sigue en revisión. Te avisaremos por este medio cuando tengamos una respuesta.';
+        $info = 'Tu compra sigue *en revisión*. Te avisaremos por este medio cuando tengamos una respuesta.';
         $buttons = [];
 
         if ($pendingPayment !== null) {
             $info .= PHP_EOL.PHP_EOL
-                .'Si necesitas reemplazar el comprobante antes de nuestra revisión, escribe REEMPLAZAR y luego envía el nuevo comprobante.';
+                .'Si necesitas reemplazar el comprobante antes de nuestra revisión, escribe *REEMPLAZAR* y luego envía el nuevo comprobante.';
             $buttons[] = ['id' => 'under_review_replace', 'title' => 'Reemplazar'];
         } else {
             $info .= PHP_EOL.PHP_EOL.'Próximamente recibirás nuestra respuesta.';

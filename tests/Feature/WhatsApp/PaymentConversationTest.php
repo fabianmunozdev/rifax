@@ -48,7 +48,7 @@ class PaymentConversationTest extends TestCase
 
         $notice = $this->outbound()->sole();
         $this->assertSame('text', $notice->message_type);
-        $this->assertStringContainsString('Motivo: La imagen está borrosa.', $notice->body_text);
+        $this->assertStringContainsString('*Motivo:* La imagen está borrosa.', $notice->body_text);
         $this->assertStringContainsString('nuevo comprobante', $notice->body_text);
         $this->assertStringNotContainsString('{', $notice->body_text);
     }
@@ -73,7 +73,7 @@ class PaymentConversationTest extends TestCase
 
         app(RejectPaymentAction::class)->execute($payment, 'No llegó el dinero.');
 
-        $this->assertStringContainsString('El sorteo ya comenzó', $this->outbound()->sole()->body_text);
+        $this->assertStringContainsString('El sorteo *ya comenzó*', $this->outbound()->sole()->body_text);
     }
 
     public function test_a_failed_notice_does_not_undo_the_rejection(): void
@@ -108,8 +108,8 @@ class PaymentConversationTest extends TestCase
         $old = PaymentProof::query()->create(['payment_id' => $payment->id, 'storage_disk' => 'local', 'storage_path' => 'viejo.jpg', 'uploaded_at' => now()]);
         $this->state();
 
-        $this->assertStringContainsString('Envía la nueva foto', $this->text('REEMPLAZAR')->json('responses.0.reply'));
-        $this->assertStringContainsString('Hemos reemplazado', $this->sendProof());
+        $this->assertStringContainsString('*nueva foto o PDF*', $this->text('REEMPLAZAR')->json('responses.0.reply'));
+        $this->assertStringContainsString('Hemos *reemplazado', $this->sendProof());
 
         $proofs = $payment->fresh()->proofs;
         $this->assertSame(1, Payment::query()->count());
@@ -216,7 +216,7 @@ class PaymentConversationTest extends TestCase
 
         $reply = $this->text('VER BOLETO '.$foreign->id)->json('responses.0.reply');
 
-        $this->assertStringContainsString('Aún no tienes un boleto', $reply);
+        $this->assertStringContainsString('*no tienes un boleto disponible*', $reply);
         $this->assertStringNotContainsString($foreign->public_url, $reply);
     }
 

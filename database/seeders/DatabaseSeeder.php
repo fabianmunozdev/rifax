@@ -356,7 +356,7 @@ class DatabaseSeeder extends Seeder
             'category' => 'payments',
             'status' => 'published',
             'trigger_intent' => 'payment_approved_ticket',
-            'body_text' => 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue aprobado. Tu boleto es el {ticket_code} y puedes verlo aquí: {ticket_url} Gracias por participar.',
+            'body_text' => 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue aprobado. Tu boleto es el *{ticket_code}* y puedes verlo aquí: {ticket_url} Gracias por participar.',
             'variables_json' => [
                 'template_name' => 'payment_approved_ticket',
                 'language' => 'es',
@@ -381,7 +381,7 @@ class DatabaseSeeder extends Seeder
             'category' => 'raffles',
             'status' => 'published',
             'trigger_intent' => 'raffle_winner_notification',
-            'body_text' => 'Hola {customer_name}, felicitaciones. En la rifa {raffle_title} tu número {winning_number} resultó ganador. Tu boleto es el {ticket_code} y puedes verlo aquí: {ticket_url} Pronto te contactaremos para coordinar la entrega del premio.',
+            'body_text' => 'Hola {customer_name}, *felicitaciones*. En la rifa {raffle_title} tu número *{winning_number}* resultó *ganador*. Tu boleto es el *{ticket_code}* y puedes verlo aquí: {ticket_url} Pronto te contactaremos para coordinar la entrega del premio.',
             'variables_json' => [
                 'template_name' => 'raffle_winner_notification',
                 'language' => 'es',
@@ -406,7 +406,7 @@ class DatabaseSeeder extends Seeder
             'category' => 'campaigns',
             'status' => 'published',
             'trigger_intent' => 'purchase_payment_reminder',
-            'body_text' => 'Hola {customer_name}, tu compra en la rifa {raffle_title} sigue pendiente de pago. Envíanos tu comprobante por este chat antes del {reservation_expires_at} para conservar tus números.',
+            'body_text' => 'Hola {customer_name}, tu compra en la rifa {raffle_title} sigue *pendiente de pago*. Envíanos tu comprobante por este chat antes del *{reservation_expires_at}* para conservar tus números.',
             'variables_json' => [
                 'template_name' => 'purchase_payment_reminder',
                 'language' => 'es',
@@ -431,7 +431,7 @@ class DatabaseSeeder extends Seeder
             'category' => 'campaigns',
             'status' => 'published',
             'trigger_intent' => 'raffle_draw_reminder',
-            'body_text' => 'Hola {customer_name}, te recordamos que el sorteo de la rifa {raffle_title} se realiza el {draw_date} a las {draw_time}. Tu boleto es el {ticket_code}. Mucha suerte.',
+            'body_text' => 'Hola {customer_name}, te recordamos que el sorteo de la rifa {raffle_title} se realiza el *{draw_date} a las {draw_time}*. Tu boleto es el *{ticket_code}*. Mucha suerte.',
             'variables_json' => [
                 'template_name' => 'raffle_draw_reminder',
                 'language' => 'es',
@@ -456,7 +456,7 @@ class DatabaseSeeder extends Seeder
             'category' => 'campaigns',
             'status' => 'published',
             'trigger_intent' => 'upcoming_raffle_announcement',
-            'body_text' => 'Hola {customer_name}, ya está disponible la nueva rifa {raffle_title} de Mega Elite. El sorteo será el {draw_date} a las {draw_time}. Responde MENU para elegir tus números.',
+            'body_text' => 'Hola {customer_name}, ya está disponible la nueva rifa *{raffle_title}* de Mega Elite. El sorteo será el *{draw_date} a las {draw_time}*. Responde MENU para elegir tus números.',
             'variables_json' => [
                 'template_name' => 'upcoming_raffle_announcement',
                 'language' => 'es',

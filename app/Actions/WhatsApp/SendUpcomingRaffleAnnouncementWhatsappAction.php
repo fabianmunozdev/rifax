@@ -64,7 +64,7 @@ class SendUpcomingRaffleAnnouncementWhatsappAction
                             'raffle_id' => $raffle->id,
                             'campaign_type' => 'upcoming_raffle_announcement',
                         ],
-                        fallback: 'Hola {customer_name}, ya está disponible la nueva rifa {raffle_title}. El sorteo será el {draw_date} a las {draw_time}. Toca el botón para participar.',
+                        fallback: 'Hola {customer_name}, ya está disponible la nueva rifa *{raffle_title}*. El sorteo será el *{draw_date} a las {draw_time}*. Toca el botón para participar.',
                         dedupHours: 72,
                         templateDefaults: [
                             'template_name' => 'upcoming_raffle_announcement_v2',

@@ -64,7 +64,7 @@ class SendRaffleDrawReminderWhatsappAction
                             'ticket_id' => $purchase->ticket?->id,
                             'campaign_type' => 'raffle_draw_reminder',
                         ],
-                        fallback: 'Hola {customer_name}, te recordamos que {raffle_title} se juega el {draw_date} a las {draw_time}. Conserva tu boleto {ticket_code} y sigue el resultado oficial por este medio.',
+                        fallback: 'Hola {customer_name}, te recordamos que {raffle_title} se juega el *{draw_date} a las {draw_time}*. Conserva tu boleto *{ticket_code}* y sigue el resultado oficial por este medio.',
                         dedupHours: 24,
                         templateDefaults: [
                             'template_name' => 'raffle_draw_reminder',

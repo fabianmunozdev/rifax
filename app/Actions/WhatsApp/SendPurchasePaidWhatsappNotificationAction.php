@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class SendPurchasePaidWhatsappNotificationAction
 {
-    private const BODY = 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue exitoso. Tu boleto es el {ticket_code}.';
+    private const BODY = 'Hola {customer_name}, tu pago para la rifa {raffle_title} fue *exitoso*. Tu boleto es el *{ticket_code}*.';
 
     public function __construct(
         protected QueueOutboundWhatsappMessageAction $queueOutboundWhatsappMessageAction,
@@ -106,7 +106,7 @@ class SendPurchasePaidWhatsappNotificationAction
         $raffleTitle = $purchase->raffle_title_snapshot ?: $purchase->raffle?->title ?: 'tu rifa';
 
         $this->queueReply($purchase, WhatsAppReply::make(
-            "Tu pago para la rifa {$raffleTitle} fue exitoso.".PHP_EOL.PHP_EOL.$prompt,
+            "Tu pago para la rifa {$raffleTitle} fue *exitoso*.".PHP_EOL.PHP_EOL.$prompt,
         ));
     }
 
