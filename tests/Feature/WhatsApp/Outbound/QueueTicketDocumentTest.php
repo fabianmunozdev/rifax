@@ -21,7 +21,7 @@ class QueueTicketDocumentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_queues_the_ticket_document_when_the_conversation_is_inside_the_24h_window(): void
+    public function test_approving_a_payment_sends_the_ticket_link_and_not_the_image(): void
     {
         Queue::fake([
             DispatchWhatsappMessageJob::class,
@@ -67,20 +67,14 @@ class QueueTicketDocumentTest extends TestCase
 
         app(ApprovePaymentAction::class)->execute($payment, $reviewer);
 
-        $documentMessage = WhatsappMessage::query()
-            ->where('customer_id', $customer->id)
-            ->where('direction', 'outbound')
-            ->where('message_type', 'document')
-            ->latest('id')
-            ->firstOrFail();
-
+        // El aviso con "Ver boleto" y, después, los otros botones; la imagen se genera pero no se envía.
+        [$notice, $more] = WhatsappMessage::query()->where('customer_id', $customer->id)->where('direction', 'outbound')->oldest('id')->get()->all();
         $ticket = $purchase->fresh('ticket')->ticket;
-        $expectedExtension = pathinfo($ticket->image_path, PATHINFO_EXTENSION) ?: 'svg';
 
-        $this->assertSame('queued', $documentMessage->status);
-        $this->assertSame($ticket->id, data_get($documentMessage->payload_json, 'ticket_id'));
-        $this->assertStringContainsString('/storage/tickets/', (string) data_get($documentMessage->payload_json, 'document.link'));
-        $this->assertSame('ticket-'.$ticket->code.'.'.$expectedExtension, data_get($documentMessage->payload_json, 'document.filename'));
+        $this->assertSame(['interactive', 'interactive'], [$notice->message_type, $more->message_type]);
+        $this->assertSame($ticket->public_url, data_get($notice->payload_json, 'interactive.action.parameters.url'));
+        $this->assertSame('queued', $notice->status);
+        $this->assertSame($ticket->id, data_get($notice->payload_json, 'ticket_id'));
         $this->assertTrue(Storage::disk('public')->exists($ticket->image_path));
 
         Queue::assertPushed(DispatchWhatsappMessageJob::class, 2);

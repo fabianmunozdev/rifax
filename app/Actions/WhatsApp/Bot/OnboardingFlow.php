@@ -13,11 +13,11 @@ use App\Support\WhatsAppReply;
 use Illuminate\Support\Str;
 
 /**
- * Nombre y cédula del cliente. No frenan la compra: se piden al recibir el
- * comprobante y, si no respondió, al aprobar el pago o al pedir el boleto.
+ * Nombre completo del cliente, el único dato que se pide. No frena la compra: se
+ * pide al recibir el comprobante y, si no respondió, al aprobar el pago o al pedir el boleto.
  *
- * Enviar los datos es la autorización de tratamiento: el aviso va en el mismo
- * mensaje que los pide y queda guardado como evidencia.
+ * El aviso de tratamiento de datos va antes, en el mensaje de la reserva (o en el
+ * de registro a la próxima rifa), y queda guardado como evidencia.
  */
 class OnboardingFlow
 {
@@ -45,7 +45,7 @@ class OnboardingFlow
             return 'onboarding_collect_name';
         }
 
-        return filled($customer->document_number) ? null : 'onboarding_collect_document';
+        return null;
     }
 
     /**
@@ -58,7 +58,7 @@ class OnboardingFlow
     }
 
     /**
-     * Pide el primer dato que falte. Devuelve null si ya está completo.
+     * Pide el nombre si falta. Devuelve null si ya lo dio.
      */
     public function askForPurchaseData(Customer $customer, ConversationState $state, Purchase $purchase): ?string
     {
@@ -75,7 +75,7 @@ class OnboardingFlow
         ])->save();
         $state->setRelation('purchase', $purchase);
 
-        return $this->prompt($customer, $status);
+        return $this->botMessages->renderCollectNamePrompt();
     }
 
     public function askForInterestName(Customer $customer, ConversationState $state): ?string
@@ -89,7 +89,7 @@ class OnboardingFlow
             'metadata_json' => array_merge($state->metadata_json ?? [], ['pending_action' => self::PENDING_INTEREST]),
         ])->save();
 
-        return 'Para registrarte, responde con tu nombre y apellido.'
+        return 'Para registrarte, responde con tu nombre completo, como aparece en tu cédula.'
             .($customer->accepted_privacy_at === null ? PHP_EOL.PHP_EOL.BotMessages::DATA_CONSENT_NOTICE : '');
     }
 
@@ -107,36 +107,12 @@ class OnboardingFlow
         // Nombre y apellido, solo letras: evita guardar "hola" o "ya pagué" como nombre de una sola palabra.
         if (preg_match('/^(?:hola|buen[ao]s?|gracias|ya|listo|quiero|como|cómo|cuando|cuándo|donde|dónde|porque|por|para)\b/iu', $name) === 1
             || preg_match("/^\p{L}[\p{L}\p{M}.'’-]*(?: [\p{L}\p{M}.'’-]+)+$/u", $name) !== 1 || Str::length($name) > 120) {
-            return 'Escribe tu nombre y apellido, solo con letras.'
-                .($customer->accepted_privacy_at === null ? PHP_EOL.PHP_EOL.BotMessages::DATA_CONSENT_NOTICE : '');
+            return 'Escribe tu nombre completo, solo con letras, como aparece en tu cédula.'
+                .($this->pendingAction($state) === self::PENDING_INTEREST && $customer->accepted_privacy_at === null ? PHP_EOL.PHP_EOL.BotMessages::DATA_CONSENT_NOTICE : '');
         }
 
         $this->recordAcceptance($customer, $inbound);
         $customer->forceFill(['name' => $name, 'name_confirmed_at' => now()])->save();
-
-        if ($this->pendingAction($state) === self::PENDING_INTEREST || $this->missingDataStatus($customer) === null) {
-            return null;
-        }
-
-        $state->forceFill(['status' => 'onboarding_collect_document'])->save();
-
-        return $this->prompt($customer, 'onboarding_collect_document');
-    }
-
-    public function handleCollectDocument(Customer $customer, ConversationState $state, string $rawText, ?WhatsappMessage $inbound): WhatsAppReply|string|null
-    {
-        if ($this->isRefusal($rawText)) {
-            return $this->handleRefusal($customer, $state, $inbound);
-        }
-
-        $digits = preg_replace('/\D+/', '', $rawText) ?? '';
-
-        if (strlen($digits) < 5 || strlen($digits) > 15) {
-            return $this->prompt($customer, 'onboarding_collect_document');
-        }
-
-        $this->recordAcceptance($customer, $inbound);
-        $customer->forceFill(['document_number' => $digits])->save();
 
         return null;
     }
@@ -186,15 +162,6 @@ class OnboardingFlow
         return (string) (($state->metadata_json ?? [])['pending_action'] ?? '');
     }
 
-    protected function prompt(Customer $customer, string $status): string
-    {
-        $withNotice = $customer->accepted_privacy_at === null;
-
-        return (string) ($status === 'onboarding_collect_name'
-            ? $this->botMessages->renderCollectNamePrompt($withNotice)
-            : $this->botMessages->renderCollectDocumentPrompt($withNotice));
-    }
-
     protected function isRefusal(string $rawText): bool
     {
         return in_array($this->botKeywords->normalizeKeywordText($rawText), [
@@ -232,7 +199,7 @@ class OnboardingFlow
     }
 
     /**
-     * Evidencia: guarda el texto exacto que se le mostró (el último mensaje del bot) y su respuesta.
+     * Evidencia: guarda el texto exacto que se le mostró (el último mensaje con el aviso) y su respuesta.
      */
     protected function recordDecision(Customer $customer, string $decision, ?WhatsappMessage $inbound): void
     {
@@ -240,7 +207,9 @@ class OnboardingFlow
             ->where('customer_id', $customer->id)
             ->where('direction', 'outbound')
             ->when($inbound !== null, fn ($query) => $query->where('id', '<', $inbound->id))
-            ->where('body_text', 'like', '%'.BotMessages::DATA_CONSENT_NOTICE.'%')
+            ->where(fn ($query) => $query
+                ->where('body_text', 'like', '%'.BotMessages::PAYMENT_CONSENT_NOTICE.'%')
+                ->orWhere('body_text', 'like', '%'.BotMessages::DATA_CONSENT_NOTICE.'%'))
             ->latest('id')
             ->value('body_text');
 

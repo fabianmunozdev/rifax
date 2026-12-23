@@ -9,11 +9,9 @@
             return '$'.number_format($amount, 0, ',', '.');
         };
         $customerName = trim((string) ($customer['name'] ?? ''));
-        $customerPhone = trim((string) ($customer['phone'] ?? ''));
-        $customerDoc = trim((string) ($customer['document_number'] ?? ''));
+        $customerPhone = trim((string) ($customer['contact'] ?? ''));
         $customerSeller = trim((string) ($customer['seller'] ?? ''));
         $customerCity = trim((string) ($customer['city'] ?? ''));
-        $supportPhone = trim((string) ($brand['support_phone'] ?? ''));
     @endphp
     <style>
         * { box-sizing: border-box; }
@@ -430,6 +428,8 @@
             flex-direction: column;
             gap: 5px;
         }
+        .field--wide { grid-column: 1 / -1; }
+
         .field-label {
             font-size: 10px;
             font-weight: 700;
@@ -621,23 +621,19 @@
             </div>
 
             <p class="fine-print">
-                {{ $raffle['description'] }} Este boleto es válido únicamente para el sorteo indicado y ampara los números aquí registrados a nombre del titular. Conserva este comprobante; en caso de premio, será requerido junto con la cédula de ciudadanía del comprador. Soporte: {{ $supportPhone !== '' ? $supportPhone : 'Canales oficiales de la marca' }}.
+                {{ $raffle['description'] }} Este boleto es válido únicamente para el sorteo indicado y ampara los números aquí registrados a nombre del titular. Conserva este comprobante; en caso de premio, será requerido junto con la cédula de ciudadanía del comprador.
             </p>
 
             <hr class="divider" />
 
             <div class="buyer">
-                <div class="field">
+                <div class="field field--wide">
                     <span class="field-label">Nombre</span>
                     <span class="field-value">{{ $customerName }}</span>
                 </div>
                 <div class="field">
-                    <span class="field-label">Celular</span>
+                    <span class="field-label">{{ $customer['contact_label'] ?? 'Celular' }}</span>
                     <span class="field-value">{{ $customerPhone }}</span>
-                </div>
-                <div class="field">
-                    <span class="field-label">Documento</span>
-                    <span class="field-value">{{ $customerDoc }}</span>
                 </div>
                 <div class="field">
                     <span class="field-label">Ciudad</span>

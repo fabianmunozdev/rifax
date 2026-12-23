@@ -2,7 +2,6 @@
 
 namespace App\Actions\WhatsApp\Bot;
 
-use App\Actions\WhatsApp\SendTicketDocumentWhatsappAction;
 use App\Models\ConversationState;
 use App\Models\Customer;
 use App\Models\Purchase;
@@ -18,7 +17,6 @@ class TicketFlow
 
     public function __construct(
         protected OnboardingFlow $onboardingFlow,
-        protected SendTicketDocumentWhatsappAction $sendTicketDocumentWhatsappAction,
     ) {}
 
     public function handle(Customer $customer, ConversationState $state, ?int $ticketId = null): WhatsAppReply|string
@@ -45,7 +43,7 @@ class TicketFlow
             ]);
         }
 
-        // El boleto lleva nombre y cédula: si faltan, se piden antes de enviarlo.
+        // El boleto lleva el nombre completo: si falta, se pide antes de enviarlo.
         if (! $this->onboardingFlow->hasDeclined($customer)
             && ($prompt = $this->onboardingFlow->askForPurchaseData($customer, $state, $tickets->first())) !== null) {
             return $prompt;
@@ -53,7 +51,6 @@ class TicketFlow
 
         if ($tickets->count() === 1) {
             $purchase = $tickets->first();
-            $this->sendTicketDocumentWhatsappAction->execute($purchase, customerIsWriting: true);
 
             return WhatsAppReply::link(
                 'Este es tu boleto:'.PHP_EOL.PHP_EOL.$this->describe($purchase),

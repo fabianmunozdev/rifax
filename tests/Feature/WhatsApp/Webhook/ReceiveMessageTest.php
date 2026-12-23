@@ -82,8 +82,8 @@ class ReceiveMessageTest extends TestCase
         $reply = $response->json('responses.0.reply');
         $this->assertStringContainsString('Rifa Onboarding', $reply);
         $this->assertStringContainsString('Valor por número: $4.000', $reply);
-        $this->assertStringContainsString('Loteria Bogota sorteo #123123', $reply);
-        $this->assertStringContainsString('Fecha: 5 de Agosto de 2026 a las 10:00 PM', $reply);
+        $this->assertStringNotContainsString('Loteria Bogota', $reply);
+        $this->assertStringNotContainsString('Fecha:', $reply);
         $this->assertSame(['1', '2', '3'], array_column($response->json('responses.0.reply_buttons'), 'title'));
     }
 
@@ -285,8 +285,9 @@ class ReceiveMessageTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('responses.0.conversation_status', 'purchase_payment_instructions');
 
-        $this->assertStringContainsString('Opciones de pago disponibles', $response->json('responses.0.reply'));
-        $this->assertStringContainsString('Tienes 15 minutos para enviar tu comprobante de pago antes de que los números sean liberados nuevamente.', $response->json('responses.0.reply'));
+        $this->assertStringNotContainsString('Opciones de pago disponibles', $response->json('responses.0.reply'));
+        $this->assertStringNotContainsString('Tienes 15 minutos', $response->json('responses.0.reply'));
+        $this->assertStringNotContainsString('Después de pagar', $response->json('responses.0.reply'));
         $this->assertStringContainsString('1. Transferencia', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Número de cuenta: *123456789*', $response->json('responses.0.reply'));
         $this->assertStringContainsString('Titular: Rifax SAS', $response->json('responses.0.reply'));

@@ -6,7 +6,6 @@ use App\Actions\Tickets\GenerateTicketForPurchaseAction;
 use App\Actions\Tickets\RegenerateTicketAssetsAction;
 use App\Actions\WhatsApp\Bot\OnboardingFlow;
 use App\Actions\WhatsApp\SendPurchasePaidWhatsappNotificationAction;
-use App\Actions\WhatsApp\SendTicketDocumentWhatsappAction;
 use App\Models\ConversationState;
 use App\Models\Purchase;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -35,7 +34,6 @@ class PostPaymentApprovedJob implements ShouldQueue
     public function handle(
         GenerateTicketForPurchaseAction $generateTicketForPurchaseAction,
         SendPurchasePaidWhatsappNotificationAction $sendPurchasePaidWhatsappNotificationAction,
-        SendTicketDocumentWhatsappAction $sendTicketDocumentWhatsappAction,
         OnboardingFlow $onboardingFlow,
         RegenerateTicketAssetsAction $regenerateTicketAssetsAction,
     ): void {
@@ -82,6 +80,7 @@ class PostPaymentApprovedJob implements ShouldQueue
             return;
         }
 
+        // Sin la imagen: el cliente ve su boleto con el botón "Ver boleto".
         try {
             $sendPurchasePaidWhatsappNotificationAction->execute($purchaseWithTicket);
         } catch (\Throwable $e) {
@@ -92,31 +91,11 @@ class PostPaymentApprovedJob implements ShouldQueue
                 'trace' => $e->getTraceAsString(),
             ]);
         }
-
-        try {
-            $docSent = $sendTicketDocumentWhatsappAction->execute($purchaseWithTicket);
-            if (! $docSent) {
-                Log::warning('PostPaymentApprovedJob: Ticket document WhatsApp not dispatched (see SendTicketDocumentWhatsappAction warnings).', [
-                    'purchase_id' => $purchaseWithTicket->id,
-                    'ticket_id' => $purchaseWithTicket->ticket?->id,
-                    'ticket_code' => $purchaseWithTicket->ticket?->code,
-                    'ticket_image_path' => $purchaseWithTicket->ticket?->image_path,
-                    'public_url' => $purchaseWithTicket->ticket?->public_url,
-                ]);
-            }
-        } catch (\Throwable $e) {
-            Log::error('PostPaymentApprovedJob: SendTicketDocumentWhatsappAction failed.', [
-                'purchase_id' => $purchaseWithTicket->id,
-                'ticket_id' => $purchaseWithTicket->ticket?->id,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-        }
     }
 
     /**
-     * El boleto lleva nombre y cédula. Si faltan y se le puede escribir, se piden y el boleto
-     * sale cuando responda. Fuera de las 24 horas sale la plantilla, y "Ver boleto" los pide.
+     * El boleto lleva el nombre completo. Si falta y se le puede escribir, se pide y el boleto
+     * sale cuando responda. Fuera de las 24 horas sale la plantilla, y "Ver boleto" lo pide.
      */
     protected function askForMissingData(
         Purchase $purchase,

@@ -53,7 +53,7 @@ class RaffleNumberPickerPageTest extends TestCase
         $response = $this->get('/rifa/rifa-web?quantity=2&source=landing_featured&utm_source=facebook&utm_campaign=rifa-julio');
 
         $response->assertOk()
-            ->assertSee('Rifa Web')
+            ->assertSeeInOrder(['Selecciona tus números', 'numbers-grid', 'Rifa Web', 'cada uno'])
             ->assertSee('001')
             ->assertSee('543')
             ->assertSee('002')

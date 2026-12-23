@@ -186,7 +186,7 @@ class BotCoherenceTest extends TestCase
         ])->assertOk();
     }
 
-    public function test_typed_name_equal_to_the_profile_name_moves_on_to_the_document(): void
+    public function test_typed_name_equal_to_the_profile_name_completes_the_data(): void
     {
         $customer = Customer::factory()->create([
             'phone' => '+573001112233',
@@ -200,7 +200,7 @@ class BotCoherenceTest extends TestCase
         $this->stateFor($customer, ['status' => 'onboarding_collect_name', 'metadata_json' => ['pending_action' => 'purchase_data']]);
 
         $this->send(['type' => 'text', 'text' => ['body' => 'Camilo Muñoz']], profileName: 'Camilo Muñoz')
-            ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_document');
+            ->assertJsonPath('responses.0.conversation_status', 'main_menu');
 
         $this->assertNotNull($customer->fresh()->name_confirmed_at);
     }

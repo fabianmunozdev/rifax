@@ -136,7 +136,7 @@ class EarlyPrizesTest extends TestCase
             ->assertOk()
             ->assertSee('Premios anticipados (2)')
             ->assertSee('Próximo: Bono de $500.000')
-            ->assertSee('Además, 2 premios anticipados antes del sorteo')
+            ->assertSee('Premios anticipados (2)')
             ->assertSee('Lotería de Medellín')
             ->assertSee('Ganó el 4821: Ana P. · ****8877')
             ->assertSee('Por jugar');

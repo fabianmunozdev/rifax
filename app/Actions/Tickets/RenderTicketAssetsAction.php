@@ -269,7 +269,6 @@ class RenderTicketAssetsAction
         return [
             'brand' => [
                 'name' => (string) ($company?->trade_name ?: 'Rifax'),
-                'support_phone' => (string) ($company?->support_phone ?: ''),
                 'bot_phone' => (string) ($company?->whatsapp_bot_phone ?: ''),
             ],
             'raffle' => [
@@ -293,8 +292,7 @@ class RenderTicketAssetsAction
             ],
             'customer' => [
                 'name' => (string) ($customer?->name ?? ''),
-                'phone' => (string) ($customer?->phone ?? ''),
-                'document_number' => (string) ($customer?->document_number ?? ''),
+                ...($customer?->ticketContact() ?? []),
                 'seller' => (string) ($purchaseMetadata['seller_name'] ?? ''),
                 'city' => (string) ($purchaseMetadata['city'] ?? ''),
             ],
@@ -309,7 +307,6 @@ class RenderTicketAssetsAction
         $brandName = $this->escape($company?->trade_name ?: 'Rifax');
         $raffleTitle = $this->escape($purchase?->raffle_title_snapshot ?: $raffle?->title ?: 'Rifa');
         $raffleDescription = $raffle?->description ?: 'Boleto digital de participación validado por Rifax.';
-        $supportPhone = $this->escape($company?->support_phone ?: '');
         $drawReference = $this->escape($this->buildLotteryReference($raffle));
         $drawDateTime = $this->escape($this->formatDrawDateTime($raffle));
         $ticketCode = $this->escape($ticket->code);
@@ -346,9 +343,7 @@ class RenderTicketAssetsAction
         $qrImageY = $qrCardY + 28;
         $urlHeadingY = $qrCardY + 350;
         $urlTextStartY = $urlHeadingY + 28;
-        $supportLabelY = $urlTextStartY + (count($urlLines) * 20) + 30;
-        $supportValueY = $supportLabelY + 32;
-        $canvasHeight = $supportValueY + 74;
+        $canvasHeight = $urlTextStartY + (count($urlLines) * 20) + 54;
         $contentHeight = $canvasHeight - 88;
 
         foreach ($numbers->values() as $index => $number) {
@@ -437,8 +432,6 @@ SVG;
   <image x="565" y="{$qrImageY}" width="270" height="270" href="{$publicUrlEscapedQr}" />
   <text x="90" y="{$urlHeadingY}" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#94A3B8">URL de verificación</text>
   {$ticketUrlSvg}
-  <text x="90" y="{$supportLabelY}" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#94A3B8">Número de soporte</text>
-  <text x="90" y="{$supportValueY}" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#0F172A">{$supportPhone}</text>
 </svg>
 SVG;
     }

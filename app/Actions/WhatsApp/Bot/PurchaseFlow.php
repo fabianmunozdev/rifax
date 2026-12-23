@@ -134,7 +134,7 @@ class PurchaseFlow
 
         return $state->selection_mode === 'manual'
             ? $this->askNumbers($state, $raffle)
-            : $this->botMessages->renderChooseMode();
+            : $this->botMessages->renderChooseMode($raffle, $quantity, $state->customer);
     }
 
     protected function askNumbers(ConversationState $state, Raffle $raffle): WhatsAppReply
@@ -161,8 +161,13 @@ class PurchaseFlow
             default => null,
         };
 
+        // El enlace ya está en el chat: también puede escribir los números sin tocar ningún botón.
+        if ($mode === null && preg_match('/^\d[\d\s,;]*$/', $text) === 1) {
+            return $this->handlePurchaseSelectNumbers($customer, $state, $text);
+        }
+
         if ($mode === null) {
-            return $this->botMessages->renderChooseMode();
+            return $this->botMessages->renderChooseMode($raffle, (int) $state->requested_quantity, $customer);
         }
 
         if ($mode === 'manual') {

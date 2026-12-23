@@ -127,17 +127,11 @@ class ProcessIncomingWhatsappMessageAction
 
         $reply = $reply instanceof WhatsAppReply ? $reply : WhatsAppReply::make((string) $reply);
 
-        $outboundMessage = WhatsappMessage::query()->create([
-            'customer_id' => $customer->id,
-            'direction' => 'outbound',
-            'message_type' => $reply->isInteractive() ? 'interactive' : 'text',
-            'body_text' => $reply->messageBody(),
-            'payload_json' => $reply->toMessagePayload(),
-            'status' => 'generated',
-            'provider_created_at' => now(),
-        ]);
+        $outboundMessage = $this->sendReply($customer, $reply);
 
-        $outboundMessage = $this->dispatchOutboundWhatsappMessageAction->execute($customer, $outboundMessage);
+        if ($reply->followUp !== null) {
+            $outboundMessage = $this->sendReply($customer, $reply->followUp);
+        }
 
         $updatedState = ConversationState::query()
             ->where('customer_id', $customer->id)
@@ -159,8 +153,22 @@ class ProcessIncomingWhatsappMessageAction
             'reply' => (string) $reply,
             'reply_buttons' => $reply->buttons,
             'reply_link' => $reply->link,
+            'follow_up_buttons' => $reply->followUp?->buttons ?? [],
             'delivery_status' => $outboundMessage->status,
         ];
+    }
+
+    protected function sendReply(Customer $customer, WhatsAppReply $reply): WhatsappMessage
+    {
+        return $this->dispatchOutboundWhatsappMessageAction->execute($customer, WhatsappMessage::query()->create([
+            'customer_id' => $customer->id,
+            'direction' => 'outbound',
+            'message_type' => $reply->isInteractive() ? 'interactive' : 'text',
+            'body_text' => $reply->messageBody(),
+            'payload_json' => $reply->toMessagePayload(),
+            'status' => 'generated',
+            'provider_created_at' => now(),
+        ]));
     }
 
     /**
@@ -484,8 +492,8 @@ class ProcessIncomingWhatsappMessageAction
             'purchase_expired' => $this->purchaseFlow->handleExpiredState($state, $text),
             'onboarding_collect_name' => $this->onboardingFlow->handleCollectName($customer, $state, $rawText, $inboundMessage)
                 ?? $this->finishDataCollection($customer, $state),
-            'onboarding_collect_document' => $this->onboardingFlow->handleCollectDocument($customer, $state, $rawText, $inboundMessage)
-                ?? $this->finishDataCollection($customer, $state),
+            // La cédula ya no se pide: quien quedó en ese paso sigue con su compra.
+            'onboarding_collect_document' => $this->finishDataCollection($customer, $state),
             default => $this->botMessages->renderWelcome(BotMessages::NOT_UNDERSTOOD),
         };
     }

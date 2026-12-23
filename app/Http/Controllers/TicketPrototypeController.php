@@ -62,7 +62,6 @@ class TicketPrototypeController extends Controller
         return [
             'brand' => [
                 'name' => (string) ($company?->trade_name ?: 'Rifax'),
-                'support_phone' => (string) ($company?->support_phone ?: ''),
                 'bot_phone' => (string) ($company?->whatsapp_bot_phone ?: ''),
             ],
             'raffle' => [
@@ -86,8 +85,7 @@ class TicketPrototypeController extends Controller
             ],
             'customer' => [
                 'name' => (string) ($customer?->name ?: ''),
-                'phone' => (string) ($customer?->phone ?: ''),
-                'document_number' => (string) ($customer?->document_number ?: ''),
+                ...($customer?->ticketContact() ?? []),
                 'seller' => (string) ($purchase?->metadata_json['seller_name'] ?? ''),
                 'city' => (string) ($purchase?->metadata_json['city'] ?? ''),
             ],
@@ -101,7 +99,6 @@ class TicketPrototypeController extends Controller
     protected function buildMockPayload(): array
     {
         $brandName = 'Rifax';
-        $supportPhone = '+57 300 123 4567';
         $botPhone = '+57 300 987 6543';
         $raffleTitle = 'Rifa Casa Campestre Premium';
         $raffleDescription = 'Boleto digital oficial de participación. Al terminar el sorteo, el número ganador será publicado en nuestra página oficial y el ganador será contactado directamente.';
@@ -129,7 +126,6 @@ class TicketPrototypeController extends Controller
         return [
             'brand' => [
                 'name' => $brandName,
-                'support_phone' => $supportPhone,
                 'bot_phone' => $botPhone,
             ],
             'raffle' => [
@@ -153,8 +149,8 @@ class TicketPrototypeController extends Controller
             ],
             'customer' => [
                 'name' => 'Carlos Andrés Méndez',
-                'phone' => '573101234567',
-                'document_number' => '1.023.456.789',
+                'contact_label' => 'Usuario de WhatsApp',
+                'contact' => '@carlos.mendez',
                 'seller' => 'Laura Jiménez',
                 'city' => 'Bogotá, D.C.',
             ],

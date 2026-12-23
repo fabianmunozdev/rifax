@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\WhatsApp;
 
+use App\Actions\WhatsApp\Bot\BotMessages;
 use App\Livewire\ConversationChat;
 use App\Models\ConversationState;
 use App\Models\Customer;
@@ -46,6 +47,10 @@ class ConsentAndMediaTest extends TestCase
         $purchase = Purchase::factory()->for($customer)->for(Raffle::factory()->published()->create())
             ->create(['status' => 'reserved', 'reserved_until' => now()->addMinutes(15)]);
         ConversationState::query()->update(['status' => 'purchase_payment_instructions', 'purchase_id' => $purchase->id]);
+        $customer->whatsappMessages()->create([
+            'direction' => 'outbound', 'message_type' => 'text', 'status' => 'sent',
+            'body_text' => app(BotMessages::class)->renderReservationConfirmation($purchase)->body,
+        ]);
 
         $this->postSignedWhatsappWebhook($this->payload(['type' => 'image', 'image' => ['id' => 'PROOF', 'mime_type' => 'image/jpeg']]))
             ->assertJsonPath('responses.0.conversation_status', 'onboarding_collect_name');
@@ -70,7 +75,7 @@ class ConsentAndMediaTest extends TestCase
         $this->assertSame('+573001112233', $consent->wa_phone);
         $this->assertSame(1797400000, $consent->provider_timestamp->timestamp);
         $this->assertTrue($consent->signature_verified);
-        $this->assertStringContainsString('autorizas su tratamiento', (string) $consent->prompt_text);
+        $this->assertStringContainsString('Al pagar aceptas los términos y el tratamiento de tus datos', (string) $consent->prompt_text);
         // El enlace va en el menú, no aquí; pero se indica dónde consultar la política.
         $this->assertStringNotContainsString('http', (string) $consent->prompt_text);
         $this->assertStringContainsString('en el menú, opción 6', (string) $consent->prompt_text);
