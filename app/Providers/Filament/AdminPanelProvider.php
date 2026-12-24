@@ -30,7 +30,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            ->brandName('Rifax')
+            ->brandName('Mega Elite')
             // Tinta para las acciones; el ámbar queda para avisos. Grises cálidos de papel.
             ->colors([
                 'primary' => Color::Stone,
