@@ -64,10 +64,42 @@ class RaffleNumberPickerPageTest extends TestCase
             ->assertSee('Ganador')
             ->assertDontSee('Disponibles ahora')
             ->assertSee('573009994455')
-            ->assertSee('0 seleccionados de 2', escape: false)
+            ->assertSee('Elige uno o varios números')
+            ->assertSee('por persona')
             ->assertSee('Continuar compra por WhatsApp')
             ->assertSee('Se abrirá un mensaje de WhatsApp listo para enviar. No necesitas editarlo.')
             ->assertSee('/rifa/rifa-web/apartar?source=landing_featured&amp;utm_source=facebook&amp;utm_campaign=rifa-julio', escape: false);
+    }
+
+    public function test_web_visitors_choose_how_many_numbers_and_bot_customers_keep_theirs(): void
+    {
+        $raffle = Raffle::factory()->published()->create([
+            'slug' => 'rifa-libre',
+            'number_digits' => 2,
+            'min_numbers_per_purchase' => 1,
+            'max_numbers_per_customer' => 50,
+        ]);
+        foreach (['01', '02', '03'] as $number) {
+            RaffleNumber::factory()->for($raffle)->create(['number' => $number, 'status' => 'available']);
+        }
+
+        $this->get('/rifa/rifa-libre?quantity=1&source=landing_featured')
+            ->assertOk()
+            ->assertSee('data-min="1"', escape: false)
+            ->assertSee('data-max="50"', escape: false)
+            ->assertSee('Selecciona tus números')
+            ->assertSee('Máximo 50 por persona');
+
+        $this->postJson('/rifa/rifa-libre/apartar', ['quantity' => 3, 'selected_numbers' => ['01', '02', '03']])->assertOk();
+        $this->assertSame(3, \App\Models\RafflePickerIntent::query()->sole()->quantity);
+
+        $token = \App\Support\PickerAuthToken::generate(\App\Models\Customer::factory()->create());
+        $this->get('/rifa/rifa-libre?quantity=2&pt='.urlencode($token))
+            ->assertOk()
+            ->assertSee('data-min="2"', escape: false)
+            ->assertSee('data-max="2"', escape: false)
+            ->assertSee('Elige 2 números')
+            ->assertSee('0 seleccionados de 2');
     }
 
     public function test_it_returns_not_found_for_a_non_published_raffle(): void

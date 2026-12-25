@@ -14,6 +14,12 @@
             : null;
         $money = fn ($value) => '$' . number_format((float) $value, 0, ',', '.');
         $lottery = trim(($raffle->lottery_name ?: '') . ($raffle->lottery_draw_number ? ', sorteo ' . $raffle->lottery_draw_number : ''));
+        $freeQuantity = $minQuantity !== $maxQuantity;
+        $quantityPrompt = match (true) {
+            ! $freeQuantity => 'Elige ' . $quantity . ' ' . ($quantity === 1 ? 'número' : 'números'),
+            $minQuantity > 1 => "Elige {$minQuantity} números o más",
+            default => 'Elige uno o varios números',
+        };
         $hasConfirm = ($pickerConfirmUrl ?? '') !== '';
         $accent = preg_match('/^#[0-9a-f]{6}$/i', (string) $company?->primary_color) ? $company->primary_color : '#bfb21a';
         [$r, $g, $b] = sscanf($accent, '#%02x%02x%02x');
@@ -34,7 +40,7 @@
                 <a class="bar-brand" href="{{ url('/') }}"><span>{{ $brandName }}</span></a>
                 <a class="link" href="{{ url('/') }}#raffles">Ver todas las rifas</a>
             </header>
-            <h1 class="head picker-heading">Selecciona {{ $quantity === 1 ? 'tu número' : 'tus números' }}</h1>
+            <h1 class="head picker-heading">Selecciona {{ $maxQuantity === 1 ? 'tu número' : 'tus números' }}</h1>
         </div>
     </section>
 
@@ -72,7 +78,10 @@
 
                 <div class="numbers-feed">
                     <div class="numbers-grid" id="numbers-grid"
-                         data-quantity="{{ $quantity }}"
+                         data-min="{{ $minQuantity }}"
+                         data-max="{{ $maxQuantity }}"
+                         data-price="{{ (float) $raffle->price_per_number }}"
+                         data-prompt="{{ $quantityPrompt }}"
                          data-feed-url="{{ $numbersFeedUrl }}"
                          data-next-cursor="{{ $numbersNextCursor ?? '' }}">
                         @foreach ($numbers as $number)
@@ -100,7 +109,7 @@
                 <div class="picker-title">
                     <h2 class="head">{{ $raffle->title }}</h2>
                     <p class="lead">
-                        Elige {{ $quantity }} {{ $quantity === 1 ? 'número' : 'números' }} de {{ $raffle->number_digits }} cifras, a {{ $money($raffle->price_per_number) }} cada uno.
+                        {{ $quantityPrompt }} de {{ $raffle->number_digits }} cifras, a {{ $money($raffle->price_per_number) }} cada uno.
                         @if ($lottery !== '') Se juega con la {{ $lottery }}. @endif
                     </p>
                 </div>
@@ -129,8 +138,8 @@
     <div class="picker-bar">
         <div class="wrap picker-bar-inner">
             <div class="picker-bar-text">
-                <p class="picker-bar-selection num" id="selection-preview">Elige {{ $quantity }} {{ $quantity === 1 ? 'número' : 'números' }}</p>
-                <p class="picker-bar-help picker-bar-count num" id="selection-status">0 seleccionados de {{ $quantity }}</p>
+                <p class="picker-bar-selection num" id="selection-preview">{{ $quantityPrompt }}</p>
+                <p class="picker-bar-help picker-bar-count num" id="selection-status">{{ $freeQuantity ? "Máximo {$maxQuantity} por persona" : "0 seleccionados de {$quantity}" }}</p>
                 <p class="picker-bar-help" id="cta-help-text">{{ $hasConfirm
                     ? 'Al confirmar te llevamos a WhatsApp, donde ya tendrás los datos de pago.'
                     : 'Se abrirá un mensaje de WhatsApp listo para enviar. No necesitas editarlo.' }}</p>
@@ -168,7 +177,12 @@
             const grid = document.getElementById('numbers-grid');
             if (!grid) return;
 
-            const requiredQuantity = Number(grid.dataset.quantity || '1');
+            // Desde el bot, mínimo y máximo son la cantidad pedida en el chat; por la web se elige libremente.
+            const minQuantity = Number(grid.dataset.min || '1');
+            const maxQuantity = Number(grid.dataset.max || '1');
+            const isFree = minQuantity !== maxQuantity;
+            const price = Number(grid.dataset.price || '0');
+            const money = (value) => `$${Math.round(value).toString().replace(/\B(?=(\d{3})+$)/g, '.')}`;
             const search = document.getElementById('number-search');
             const status = document.getElementById('selection-status');
             const preview = document.getElementById('selection-preview');
@@ -296,7 +310,16 @@
             const sync = () => {
                 const selectedNumbers = Array.from(selected).sort();
                 const count = selectedNumbers.length;
-                status.textContent = `${count} ${count === 1 ? 'seleccionado' : 'seleccionados'} de ${requiredQuantity}`;
+                const countText = `${count} ${count === 1 ? 'seleccionado' : 'seleccionados'}`;
+                if (!isFree) {
+                    status.textContent = `${countText} de ${maxQuantity}`;
+                } else if (count === 0) {
+                    status.textContent = `Máximo ${maxQuantity} por persona`;
+                } else {
+                    status.textContent = count < minQuantity
+                        ? `${countText}, el mínimo es ${minQuantity}`
+                        : `${countText}, total ${money(count * price)}`;
+                }
                 if (count > 0) {
                     preview.replaceChildren('Selección actual:', ...selectedNumbers.flatMap((number) => {
                         const item = document.createElement('strong');
@@ -304,13 +327,13 @@
                         return [' ', item];
                     }));
                 } else {
-                    preview.textContent = `Elige ${requiredQuantity} ${requiredQuantity === 1 ? 'número' : 'números'}`;
+                    preview.textContent = grid.dataset.prompt;
                 }
 
                 const phone = link.dataset.phone || '';
                 const confirmUrl = link.dataset.confirmUrl || '';
                 const hasConfirm = confirmUrl !== '';
-                const isReady = !isSubmitting && (hasConfirm || phone !== '') && count === requiredQuantity;
+                const isReady = !isSubmitting && (hasConfirm || phone !== '') && count >= minQuantity && count <= maxQuantity;
 
                 link.setAttribute('aria-disabled', isReady ? 'false' : 'true');
                 if (isSubmitting) {
@@ -341,12 +364,15 @@
                     selected.delete(number);
                     button.classList.remove('is-selected');
                     button.setAttribute('aria-pressed', 'false');
+                    setFeedback('');
                     sync();
 
                     return;
                 }
 
-                if (selected.size >= requiredQuantity) {
+                if (selected.size >= maxQuantity) {
+                    if (isFree) setFeedback(`El máximo por persona es ${maxQuantity}. Quita uno para cambiarlo.`, true);
+
                     return;
                 }
 
@@ -383,7 +409,7 @@
                 const hasConfirm = confirmUrl !== '';
                 const selectedNumbers = Array.from(selected).sort();
 
-                if (selectedNumbers.length !== requiredQuantity) {
+                if (selectedNumbers.length < minQuantity || selectedNumbers.length > maxQuantity) {
                     return;
                 }
                 if (!hasConfirm && (phone === '' || intentUrl === '')) {
@@ -404,7 +430,7 @@
                                 'X-CSRF-TOKEN': csrfToken,
                             },
                             body: JSON.stringify({
-                                quantity: requiredQuantity,
+                                quantity: selectedNumbers.length,
                                 selected_numbers: selectedNumbers,
                                 trace: pickerTrace,
                             }),
@@ -452,7 +478,7 @@
                                     'X-CSRF-TOKEN': csrfToken,
                                 },
                                 body: JSON.stringify({
-                                    quantity: requiredQuantity,
+                                    quantity: selectedNumbers.length,
                                     selected_numbers: selectedNumbers,
                                     trace: pickerTrace,
                                 }),
@@ -479,7 +505,7 @@
                             'X-CSRF-TOKEN': csrfToken,
                         },
                         body: JSON.stringify({
-                            quantity: requiredQuantity,
+                            quantity: selectedNumbers.length,
                             selected_numbers: selectedNumbers,
                             trace: pickerTrace,
                         }),
@@ -506,7 +532,7 @@
 
             // Número que llega desde la portada (?pick=0042): se aparta si sigue libre.
             const picks = (new URLSearchParams(window.location.search).get('pick') || '')
-                .split(',').map((v) => v.replace(/\D+/g, '')).filter(Boolean).slice(0, requiredQuantity);
+                .split(',').map((v) => v.replace(/\D+/g, '')).filter(Boolean).slice(0, maxQuantity);
             if (picks.length > 0 && feedUrl) {
                 (async () => {
                     for (const pick of picks) {
@@ -520,7 +546,7 @@
                                 grid.prepend(buildNumberButton(target));
                                 renderedNumbers.add(target.number);
                             }
-                            if (target.selectable && selected.size < requiredQuantity) {
+                            if (target.selectable && selected.size < maxQuantity) {
                                 selected.add(target.number);
                                 const button = grid.querySelector(`[data-number="${target.number}"]`);
                                 button?.classList.add('is-selected');
