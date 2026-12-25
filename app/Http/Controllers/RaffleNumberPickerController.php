@@ -87,6 +87,9 @@ class RaffleNumberPickerController extends Controller
             'company' => $company,
             'numbers' => $initialChunk['items'],
             'quantity' => $quantity,
+            // Desde el bot la cantidad ya se eligió en el chat; por la web se decide aquí.
+            'minQuantity' => $pickerCustomer instanceof Customer ? $quantity : max(1, (int) $raffle->min_numbers_per_purchase),
+            'maxQuantity' => $pickerCustomer instanceof Customer ? $quantity : $raffle->maxHeldNumbersPerCustomer(),
             'digits' => $raffle->normalizedNumberDigits(),
             'botPhone' => $botPhone,
             'botPhoneDigits' => $this->normalizePhoneDigits($botPhone),
